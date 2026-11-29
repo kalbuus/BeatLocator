@@ -99,11 +99,22 @@
     
     </horizontal>
 
-    <button on-click="feedbackPressed"
-            text="Feedback"
-            pref-width="83"
-            pref-height="10"
-            font-size="4" />
+    <horizontal pref-width="83" pref-height="10" child-expand-width="false" spacing="3">
+        <button on-click="feedbackPressed" text="Feedback" pref-width="40" pref-height="10" font-size="4" />
+        <button on-click="creditsPressed" text="Credits" pref-width="40" pref-height="10" font-size="4" />
+    </horizontal>
+
+    <modal size-delta="83 60" show-event="show-credits" hide-event="hide-credits" ignore-layout="true">
+        <text text="CREDITS" align="Center" font-size="7"
+              anchor-min="0.5 1" anchor-max="0.5 1"
+              anchored-position="0 -8" size-delta="75 11" />
+        <text id="credits-text" text="" align="Center" word-wrap="true" font-size="4"
+              anchor-min="0.5 0.5" anchor-max="0.5 0.5"
+              anchored-position="0 0" size-delta="75 32" />
+        <button on-click="closeCredits" text="Close" font-size="3.5"
+                anchor-min="0.5 0" anchor-max="0.5 0"
+                anchored-position="0 7" size-delta="18 7" />
+    </modal>
 
     <button on-click="debugUiPressed" active="~debugUiEnabled"
             text="DEBUG UI"

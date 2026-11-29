@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -163,95 +163,81 @@ internal static class BLWebUtil
         string speed = "",
         bool challengeCatalogue = false)
     {
-        try
+        string sortIndex = mapDifficulty switch
         {
-            string sortIndex = mapDifficulty switch
-            {
-                0 or 4 => "stars",
-                1 or 2 or 3 => "playCount",
-                _ => "none"
-            };
-            string sortOrder = mapDifficulty switch
-            {
-                0 => "asc",
-                1 or 2 or 3 or 4 => "desc",
-                _ => "desc"
-            };
-            float minStars = challengeCatalogue ? expectedStars : RecommendationEngine.GetMinimumCandidateStars(expectedStars, starBuffer, mapDifficulty);
-            float maxStars = challengeCatalogue ? starBuffer : Math.Min(MaximumRankedStars, expectedStars + starBuffer);
-            // The maps endpoint filters base stars only. Sample a broader base interval,
-            // then enforce the exact speed-specific interval locally.
-            var minimumRatio = speed == "SF" ? 1.15f : speed == "FS" ? 1.05f : speed == "SS" ? 0.65f : 1f;
-            var maximumRatio = speed == "SF" ? 1.9f : speed == "FS" ? 1.4f : speed == "SS" ? 0.98f : 1f;
-            var queryMinimum = Math.Max(MinimumRankedStars, minStars / maximumRatio);
-            var queryMaximum = Math.Min(MaximumRankedStars, maxStars / minimumRatio);
+            0 or 4 => "stars",
+            1 or 2 or 3 => "playCount",
+            _ => "none"
+        };
+        string sortOrder = mapDifficulty switch
+        {
+            0 => "asc",
+            1 or 2 or 3 or 4 => "desc",
+            _ => "desc"
+        };
+        float minStars = challengeCatalogue ? expectedStars : RecommendationEngine.GetMinimumCandidateStars(expectedStars, starBuffer, mapDifficulty);
+        float maxStars = challengeCatalogue ? starBuffer : Math.Min(MaximumRankedStars, expectedStars + starBuffer);
+        // The maps endpoint filters base stars only. Sample a broader base interval,
+        // then enforce the exact speed-specific interval locally.
+        var minimumRatio = speed == "SF" ? 1.15f : speed == "FS" ? 1.05f : speed == "SS" ? 0.65f : 1f;
+        var maximumRatio = speed == "SF" ? 1.9f : speed == "FS" ? 1.4f : speed == "SS" ? 0.98f : 1f;
+        var queryMinimum = Math.Max(MinimumRankedStars, minStars / maximumRatio);
+        var queryMaximum = Math.Min(MaximumRankedStars, maxStars / minimumRatio);
+
+        string? modeSetting = onlyTwoSaber ? "mode=Standard" : null;
+        string playedSetting = played ? "played" : "unplayed";
+        var query = new List<string>
+        {
+            $"count={count}",
+            $"sortBy={sortIndex}",
+            $"order={sortOrder}",
+            "type=ranked",
+            "allTypes=all",
+            $"mytype={playedSetting}",
+            $"stars_from={queryMinimum.ToString(CultureInfo.InvariantCulture)}",
+            $"stars_to={queryMaximum.ToString(CultureInfo.InvariantCulture)}",
             
-            string? modeSetting = onlyTwoSaber ? "mode=Standard" : null;
-            string playedSetting = played ? "played" : "unplayed";
-            var query = new List<string>
-            {
-                $"count={count}",
-                $"sortBy={sortIndex}",
-                $"order={sortOrder}",
-                "type=ranked",
-                "allTypes=all",
-                $"mytype={playedSetting}",
-                $"stars_from={queryMinimum.ToString(CultureInfo.InvariantCulture)}",
-                $"stars_to={queryMaximum.ToString(CultureInfo.InvariantCulture)}",
-                
-            };
-            if (modeSetting != null) query.Add(modeSetting);
-            var minimumDuration = durationFilter.GetMinimumSeconds();
-            var maximumDuration = durationFilter.GetMaximumSeconds();
-            if (minimumDuration.HasValue)
-                query.Add($"duration_from={minimumDuration.Value}");
-            if (maximumDuration.HasValue)
-                query.Add($"duration_to={maximumDuration.Value}");
+        };
+        if (modeSetting != null) query.Add(modeSetting);
+        var minimumDuration = durationFilter.GetMinimumSeconds();
+        var maximumDuration = durationFilter.GetMaximumSeconds();
+        if (minimumDuration.HasValue)
+            query.Add($"duration_from={minimumDuration.Value}");
+        if (maximumDuration.HasValue)
+            query.Add($"duration_to={maximumDuration.Value}");
 
-            var queryKey = string.Join("&", query);
-            var requestedPage = TakeNextMapPage(queryKey);
-            var result = await RequestMapsPageAsync(query, requestedPage, cancellationToken)
-                .ConfigureAwait(false);
-            var totalPages = GetTotalPages(result.Metadata, count);
-            AdvanceMapPage(queryKey, requestedPage, totalPages);
-            Plugin.Log.Debug(
-                $"BeatLeader map search sampled page {requestedPage} of {totalPages} " +
-                "for the current filters.");
-            var maps = result.Data ?? new List<RecommendationMap>();
-            foreach (var map in maps)
-            {
-                if (map.Difficulties == null) continue;
-
-                map.Difficulties.RemoveAll(difficulty =>
-                {
-                    if (!BeatLeaderCandidateRules.IsRanked(difficulty) ||
-                        !BeatLeaderCandidateRules.MatchesMode(difficulty, onlyTwoSaber) ||
-                        !PlayerSkillEstimator.TryEvaluationDifficulty(difficulty, speed, out var effective) ||
-                        effective.Stars < minStars || effective.Stars > maxStars ||
-                        effective.Stars <= 0) return true;
-                    difficulty.EvaluationStars = effective.Stars;
-                    difficulty.EvaluationSpeed = speed;
-                    return false;
-                });
-            }
-
-            maps.RemoveAll(map => map.Difficulties == null || map.Difficulties.Count == 0);
-
-            return new RecommendationEngine.MapSampleResult(
-                maps,
-                hasAdditionalSample: totalPages > 1);
-        }
-        catch (OperationCanceledException)
+        var queryKey = string.Join("&", query);
+        var requestedPage = TakeNextMapPage(queryKey);
+        var result = await RequestMapsPageAsync(query, requestedPage, cancellationToken)
+            .ConfigureAwait(false);
+        var totalPages = GetTotalPages(result.Metadata, count);
+        AdvanceMapPage(queryKey, requestedPage, totalPages);
+        Plugin.Log.Debug(
+            $"BeatLeader map search sampled page {requestedPage} of {totalPages} " +
+            "for the current filters.");
+        var maps = result.Data ?? new List<RecommendationMap>();
+        foreach (var map in maps)
         {
-            throw;
+            if (map.Difficulties == null) continue;
+
+            map.Difficulties.RemoveAll(difficulty =>
+            {
+                if (!BeatLeaderCandidateRules.IsRanked(difficulty) ||
+                    !BeatLeaderCandidateRules.MatchesMode(difficulty, onlyTwoSaber) ||
+                    !PlayerSkillEstimator.TryEvaluationDifficulty(difficulty, speed, out var effective) ||
+                    effective.Stars < minStars || effective.Stars > maxStars ||
+                    effective.Stars <= 0) return true;
+                difficulty.EvaluationStars = effective.Stars;
+                difficulty.EvaluationSpeed = speed;
+                return false;
+            });
         }
-        catch (Exception exception)
-        {
-            Plugin.Log.Error($"Could not find BeatLeader map: {exception}");
-            return new RecommendationEngine.MapSampleResult(
-                maps: null,
-                hasAdditionalSample: false);
-        }
+
+        maps.RemoveAll(map => map.Difficulties == null || map.Difficulties.Count == 0);
+
+        return new RecommendationEngine.MapSampleResult(
+            maps,
+            hasAdditionalSample: totalPages > 1);
     }
 
     private static async Task<MapsResponse> RequestMapsPageAsync(
@@ -262,8 +248,7 @@ internal static class BLWebUtil
         var uri = GetBeatLeaderApiUrl() + "/maps?page=" + page + "&" +
                   string.Join("&", query);
 
-        // This goes through BeatLeader.NetworkingUtils, which calls its own
-        // Authentication.EnsureLoggedIn before sending the UnityWebRequest.
+        // Use the installed BeatLeader client's own authenticated transport.
         // BeatLocator does not read platform tickets or session cookies.
         var responseBody = await SendAuthenticatedBeatLeaderRequestAsync(
                 uri,
@@ -327,30 +312,32 @@ internal static class BLWebUtil
         CancellationToken cancellationToken)
     {
         const string rawGetDescriptorTypeName = "BeatLeader.API.RequestDescriptors.RawGetRequestDescriptor";
-        const string rawDataRequestTypeName = "BeatLeader.API.RawDataRequest";
-
         var beatLeader = PluginManager.GetPluginFromId("BeatLeader")
             ?? throw new InvalidOperationException("BeatLeader is not installed.");
-        var rawGetDescriptorType = beatLeader.Assembly.GetType(rawGetDescriptorTypeName);
+
+        var assembly = beatLeader.Assembly;
+        // Some builds keep the legacy types but initialize authentication only
+        // for APIV2. Prefer the newer transport whenever it is available.
+        var rawDataRequestType = assembly.GetType("BeatLeader.APIV2.RawDataRequest")
+                                 ?? assembly.GetType("BeatLeader.API.RawDataRequest");
+        if (rawDataRequestType != null)
+        {
+            return await SendRawDataBeatLeaderRequestAsync(uri, rawDataRequestType, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var rawGetDescriptorType = assembly.GetType(rawGetDescriptorTypeName);
         if (rawGetDescriptorType != null)
         {
             return await SendLegacyAuthenticatedBeatLeaderRequestAsync(
                     uri,
-                    beatLeader.Assembly,
+                    assembly,
                     rawGetDescriptorType,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        var rawDataRequestType = beatLeader.Assembly.GetType(rawDataRequestTypeName)
-            ?? throw new MissingMemberException(
-                $"Neither {rawGetDescriptorTypeName} nor {rawDataRequestTypeName} " +
-                "is available in the installed BeatLeader version.");
-        return await SendRawDataBeatLeaderRequestAsync(
-                uri,
-                rawDataRequestType,
-                cancellationToken)
-            .ConfigureAwait(false);
+        throw new MissingMemberException("The installed BeatLeader version has no supported map-request API.");
     }
 
     private static async Task<string> SendLegacyAuthenticatedBeatLeaderRequestAsync(
@@ -436,7 +423,7 @@ internal static class BLWebUtil
             cancellationToken,
             timeoutSource.Token);
 
-        Plugin.Log.Debug("Using BeatLeader RawDataRequest compatibility path.");
+        Plugin.Log.Debug($"Using {rawDataRequestType.FullName} for BeatLeader map requests.");
         var request = sendMethod.Invoke(
                           null,
                           new object[] { uri, linkedSource.Token })

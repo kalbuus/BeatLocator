@@ -32,6 +32,7 @@
         <EmbeddedResource Include="Menu\Debug\DebugUiViewController.bsml"
                           LogicalName="BeatLocator.Menu.DebugUiViewController.bsml"
                           Condition="'$(BeatLocatorDebugUI)' == 'true'" />
+        <EmbeddedResource Include="..\CREDITS.md" LogicalName="BeatLocator.Credits.md" />
         <EmbeddedResource Include="Assets\off.png" />
         <EmbeddedResource Include="Assets\on.png" />
         <EmbeddedResource Include="Menu\Settings\SettingsMenu.bsml"

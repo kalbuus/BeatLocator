@@ -52,7 +52,8 @@ internal sealed class BeatLeaderUploadObserver : IInitializable, IDisposable
 
     private bool TryAttachModernObserver(Assembly assembly)
     {
-        var requestType = assembly.GetType("BeatLeader.API.UploadReplayRequest");
+        var requestType = assembly.GetType("BeatLeader.APIV2.UploadReplayRequest")
+                          ?? assembly.GetType("BeatLeader.API.UploadReplayRequest");
         _eventInfo = requestType?.GetEvent(
                 "StateChangedEvent",
                 BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
@@ -63,7 +64,7 @@ internal sealed class BeatLeaderUploadObserver : IInitializable, IDisposable
             nameof(HandleModernStateChanged));
         _eventInfo.AddEventHandler(null, _eventHandler);
         UsesLegacyObserver = false;
-        Plugin.Log.Info("[PP] BeatLeader modern upload observer attached.");
+        Plugin.Log.Info($"[PP] BeatLeader upload observer attached to {_eventInfo.DeclaringType?.Namespace}.");
         return true;
     }
 
