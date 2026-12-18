@@ -61,6 +61,7 @@ internal static class SongDurationFilterExtensions
 /// </summary>
 internal sealed class RankingSearchPreferences
 {
+    // TODO: wth is this doing in the settings
     private readonly PluginConfig _config;
 
     internal RankingSearchPreferences(PluginConfig config)

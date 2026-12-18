@@ -15,9 +15,18 @@ internal static class BeatSaverWebUtil
 {
     private const string Api = "https://api.beatsaver.com/search/text/";
     private const int PageSize = 20;
-    private const int MaximumSamplePages = 3;
+    private const int MaximumSamplePages = 8;
     private static readonly Random Random = new Random();
     private static readonly HttpClient Client = CreateClient();
+    private static readonly object CacheLock = new object();
+    private static readonly Dictionary<string, SearchPages> PageCaches = new Dictionary<string, SearchPages>();
+
+    private sealed class SearchPages
+    {
+        internal DateTime CreatedAt = DateTime.UtcNow;
+        internal readonly Dictionary<int, JObject> Pages = new Dictionary<int, JObject>();
+        internal int PageCount;
+    }
     private static readonly HashSet<string> PlayableModes = new HashSet<string>(StringComparer.Ordinal)
     {
         "Standard", "OneSaber", "NoArrows", "90Degree", "360Degree", "Lawless", "Legacy"
@@ -34,22 +43,30 @@ internal static class BeatSaverWebUtil
         BeatSaverSearchRequest request, CancellationToken cancellationToken)
     {
         var query = BuildQuery(request);
-        // Discover the page count, then sample other pages so cached Random
-        // ordering cannot repeatedly confine the roulette to its first page.
-        var first = await FetchAsync(0, query, cancellationToken);
-        var pageCount = Math.Max(1, (int?)first["info"]?["pages"] ?? 1);
-        var usedPages = new HashSet<int>();
-        var candidates = new Dictionary<string, EvaluatedDifficulty>(StringComparer.OrdinalIgnoreCase);
-        var budget = Math.Min(pageCount, MaximumSamplePages);
-        for (var attempt = 0; attempt < budget; attempt++)
+        cancellationToken.ThrowIfCancellationRequested();
+        SearchPages cache;
+        lock (CacheLock)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            int page;
-            lock (Random)
+            if (!PageCaches.TryGetValue(query, out cache!) ||
+                DateTime.UtcNow - cache.CreatedAt > TimeSpan.FromMinutes(5))
             {
-                do { page = Random.Next(pageCount); } while (!usedPages.Add(page));
+                if (PageCaches.Count >= 8)
+                    PageCaches.Remove(PageCaches.OrderBy(entry => entry.Value.CreatedAt).First().Key);
+                PageCaches[query] = cache = new SearchPages();
             }
-            var response = page == 0 ? first : await FetchAsync(page, query, cancellationToken);
+        }
+        if (cache.PageCount == 0)
+        {
+            var first = await FetchAsync(0, query, cancellationToken);
+            lock (CacheLock)
+            {
+                cache.Pages[0] = first;
+                cache.PageCount = Math.Max(1, (int?)first["info"]?["pages"] ?? 1);
+            }
+        }
+        var candidates = new Dictionary<string, EvaluatedDifficulty>(StringComparer.OrdinalIgnoreCase);
+        void AddCandidates(JObject response)
+        {
             foreach (var document in response["docs"]?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
             {
                 var candidate = EvaluateMap(document, request);
@@ -58,13 +75,42 @@ internal static class BeatSaverWebUtil
                     candidates[candidate.Map.Hash!] = candidate;
                 }
             }
-            // Two sampled pages give some variety without downloading an index.
-            if (attempt >= 1 && candidates.Count > 0) break;
+        }
+        List<JObject> cachedPages;
+        lock (CacheLock) cachedPages = cache.Pages.Values.ToList();
+        foreach (var response in cachedPages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            AddCandidates(response);
+        }
+        // Low-NPS map searches include many spreads whose only slow chart is
+        // an accuracy downmap or even a lightshow. Inspect more of this sparse
+        // pool, reusing pages across Next/retry instead of repeating requests.
+        var maximumPages = request.StyleTag != null && request.NpsRange.Maximum <= 2f
+            ? 64 : request.StyleTag != null && request.NpsRange.Maximum <= 4f ? 24 : MaximumSamplePages;
+        var fetchedPages = 0;
+        var minimumNewPages = cachedPages.Count == 1 && cache.PageCount > 1 ? 1 : 0;
+        while (fetchedPages < maximumPages && (candidates.Count < 5 || fetchedPages < minimumNewPages))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int[] unvisited;
+            lock (CacheLock) unvisited = Enumerable.Range(0, cache.PageCount)
+                .Where(page => !cache.Pages.ContainsKey(page)).ToArray();
+            if (unvisited.Length == 0) break;
+            int page;
+            lock (Random) page = unvisited[Random.Next(unvisited.Length)];
+            var response = await FetchAsync(page, query, cancellationToken);
+            lock (CacheLock) cache.Pages[page] = response;
+            fetchedPages++;
+            AddCandidates(response);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        Plugin.Log.Info($"[BeatSaver] Sampled {usedPages.Count} pages of {pageCount}; " +
+        Plugin.Log.Info($"[BeatSaver] Inspected {cache.Pages.Count} pages of {cache.PageCount} " +
+                        $"({fetchedPages} newly sampled); " +
                         $"{candidates.Count} eligible maps, NPS={BeatSaverSearchRequest.NpsLabels[request.NpsSelection]}, " +
-                        $"NJS={BeatSaverSearchRequest.NjsLabels[request.NjsSelection]}.");
+                        $"NJS={BeatSaverSearchRequest.NjsLabels[request.NjsSelection]}, " +
+                        $"style={request.StyleTag ?? "ANY"}, duration={request.Duration}, " +
+                        $"quality={BeatSaverSearchRequest.QualityLabels[request.QualitySelection]}.");
         return RecommendationEngine.SelectFromCandidates(candidates.Values);
     }
 
@@ -144,7 +190,8 @@ internal static class BeatSaverWebUtil
             Difficulties = new List<RecommendationDifficulty>()
         };
         EvaluatedDifficulty? best = null;
-        foreach (var diff in version?["diffs"]?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+        var versionDifficulties = version?["diffs"]?.OfType<JObject>().ToList() ?? new List<JObject>();
+        foreach (var diff in versionDifficulties)
         {
             var nps = (float?)diff["nps"];
             var njs = (float?)diff["njs"];
@@ -157,9 +204,13 @@ internal static class BeatSaverWebUtil
             // The experimental pool consists of maps playable without extra
             // mapping/lighting/video plugins. No prerequisite dialogs mid-flow.
             if (new[] { "me", "ne", "vivify", "chroma", "cinema" }.Any(flag => (bool?)diff[flag] == true)) continue;
+            var styleEvidence = request.StyleTag == null ? "unrestricted" :
+                BeatSaverDifficultyStyle.Match(diff, versionDifficulties, request.StyleTag);
+            if (styleEvidence == null) continue;
             var recommendation = new RecommendationDifficulty
             {
-                DifficultyName = difficulty, ModeName = mode, Nps = nps, Njs = njs
+                DifficultyName = difficulty, ModeName = mode, Nps = nps, Njs = njs,
+                StyleEvidence = styleEvidence
             };
             map.Difficulties.Add(recommendation);
             var score = 0.55f * Proximity(nps.Value, request.NpsRange) +

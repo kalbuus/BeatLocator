@@ -7,19 +7,15 @@ namespace BeatLocator;
 
 internal class PluginConfig
 {
-    // Members must be 'virtual' if you want BSIPA to detect a value change and save the config automatically
-    // You can assign a default value to be used when the config is first created by assigning one after '=' 
-    // examples:
-    // public virtual bool FeatureEnabled { get; set; } = true;
-    // public virtual int NumValue { get; set; } = 42;
-    // public virtual Color TheColor { get; set; } = new Color(0.12f, 0.34f, 0.56f);
-
+    // Speed of the roulette animation
     public virtual float SpeedAnimationValue { get; set; } = 1f;
 
+    // Should "End Me" difficulty kill a player
     public virtual bool isEndMePossible { get; set; } = true;
 
     // Shared search-screen values for every ranking provider. The legacy
     // BeatLeader prefix is retained so existing config files keep their values.
+    // TODO: Separate bl and ss
     public virtual int BeatLeaderDifficultySelection { get; set; } = 0;
 
     public virtual int BeatLeaderBalanceSelection { get; set; } = 0;

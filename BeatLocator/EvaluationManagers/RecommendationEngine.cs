@@ -571,7 +571,8 @@ internal static class RecommendationEngine
         AddToSessionHistory(selected.Map);
         Plugin.Log.Info($"Selected BeatSaver map {selected.Map.Id}: " +
                         $"{selected.Difficulty.ModeName}/{selected.Difficulty.DifficultyName}, " +
-                        $"NPS={selected.Difficulty.Nps:0.00}, NJS={selected.Difficulty.Njs:0.0}.");
+                        $"NPS={selected.Difficulty.Nps:0.00}, NJS={selected.Difficulty.Njs:0.0}, " +
+                        $"styleEvidence={selected.Difficulty.StyleEvidence}.");
         return MapSearchResult.Success(selected);
     }
 

@@ -1,115 +1,22 @@
-<vertical id="menu-root" child-control-height="false" child-expand-height="false" child-expand-width="false" child-align="UpperCenter" spacing="3">
-    
-    <horizontal bg="panel-top" pad-left="7" pad-right="7" pad-top="3" pad-bottom="3" horizontal-fit="PreferredSize" vertical-fit="PreferredSize">
-        <image src="BeatLocator.Assets.logo.png" 
-               pref-width="45.2" 
-               pref-height="5" 
-               preserve-aspect="true" />
-    </horizontal>
-    
-    <button id="exit-button"
-            text=""
-            on-click="exitPressed" 
-            stroke-visible="false"
-            ignore-layout="true" 
-            anchor-pos-x="91" 
-            anchor-pos-y="-6" 
-            pref-width="6.7" 
-            pref-height="6.7" 
-            size-delta="6.7 6.7"
-            pad="0">
-        <image id="exit-icon"
-               ignore-layout="true"
-               anchor-min="0.5 0.5"
-               anchor-max="0.5 0.5"
-               anchored-position="0 0"
-               size-delta="3 3"
-               preserve-aspect="true" />
+<vertical id="menu-root" preferred-width="112" preferred-height="136" child-control-width="false" child-control-height="false">
+    <image src="BeatLocator.Assets.logo.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 23.2" size-delta="60 7.3" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.Main.divider.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 -46" size-delta="112 0.2" preserve-aspect="false" raycast-target="false" />
+    <button id="bs" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="bsPressed">
+        <text text="BeatSaver" ignore-layout="true" align="Center" word-wrap="false" />
     </button>
-
-    <horizontal id="platform-buttons"
-                horizontal-fit="PreferredSize"
-                vertical-fit="PreferredSize"
-                preferred-width="83"
-                preferred-height="35"
-                child-control-height="false"
-                child-expand-height="false"
-                child-expand-width="false"
-                child-align="LowerCenter"
-                spacing="4">
-        <button id="beatsaver-button" on-click="bsPressed"
-                       stroke-visible="false"
-                       text=""
-                       hover-hint="Find maps by NPS, NJS, style and quality. No ranking profile needed."
-                       preferred-width="25" 
-                       preferred-height="35" 
-                       pad="2">
-            <image id="beatsaver-background"
-                   src="BeatLocator.Assets.button_background.png"
-                   ignore-layout="true"
-                   anchor-min="0 0"
-                   anchor-max="1 1"
-                   anchored-position="0 0"
-                   size-delta="0 0" />
-            <vertical child-control-width="true" child-control-height="true" child-align="MiddleCenter" spacing="2">
-                <image id="beatsaver-logo" src="BeatLocator.Assets.bs_logo.png" preserve-aspect="true" pref-width="12" pref-height="12" />
-                <text id="beatsaver-label" text="BeatSaver" font-size="4" align="Left" word-wrap="true" />
-            </vertical>
-        </button>
-    
-        <button id="beatleader-button" on-click="blPressed"
-                       stroke-visible="false"
-                       text=""
-                       hover-hint="~beatLeaderButtonHover"
-                       preferred-width="25" 
-                       preferred-height="35" 
-                       pad="2">
-            <image id="beatleader-background"
-                   src="BeatLocator.Assets.button_background.png"
-                   ignore-layout="true"
-                   anchor-min="0 0"
-                   anchor-max="1 1"
-                   anchored-position="0 0"
-                   size-delta="0 0" />
-            <vertical child-control-width="true" child-control-height="true" child-align="MiddleCenter" spacing="2">
-                <image id="beatleader-logo" src="BeatLocator.Assets.bl_logo.png" preserve-aspect="true" pref-width="12" pref-height="12" />
-                <text id="beatleader-label" text="BeatLeader" font-size="4" align="Left" word-wrap="true" />
-            </vertical>
-        </button>
-    
-        <button id="scoresaber-button" on-click="scPressed"
-                       stroke-visible="false"
-                       text=""
-                       hover-hint="~scoreSaberButtonHover"
-                       preferred-width="25" 
-                       preferred-height="35" 
-                       pad="2">
-            <image id="scoresaber-background"
-                   src="BeatLocator.Assets.button_background.png"
-                   ignore-layout="true"
-                   anchor-min="0 0"
-                   anchor-max="1 1"
-                   anchored-position="0 0"
-                   size-delta="0 0" />
-            <vertical child-control-width="true" child-control-height="true" child-align="MiddleCenter" spacing="2">
-                <image id="scoresaber-logo" src="BeatLocator.Assets.ss_logo.png" preserve-aspect="true" pref-width="12" pref-height="12" />
-                <text id="scoresaber-label" text="ScoreSaber" font-size="4" align="Left" word-wrap="true" />
-            </vertical>
-        </button>
-    
-    </horizontal>
-
-    <button on-click="feedbackPressed"
-            text="Feedback"
-            pref-width="83"
-            pref-height="10"
-            font-size="4" />
-
-    <button on-click="debugUiPressed" active="~debugUiEnabled"
-            text="DEBUG UI"
-            hover-hint="Preview BeatLocator screens with sample data"
-            pref-width="83"
-            pref-height="8"
-            font-size="3.5" />
-
+    <button id="bl" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="blPressed" hover-hint="~beatLeaderButtonHover">
+        <text text="BeatLeader" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <button id="ss" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="scPressed" hover-hint="~scoreSaberButtonHover">
+        <text text="ScoreSaber" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <button id="feedback" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="feedbackPressed">
+        <text text="FEEDBACK" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <button id="credits" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="creditsPressed">
+        <text text="CREDITS" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <button id="cross" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="exitPressed">
+    </button>
+    <button id="debug" text="DEBUG UI" on-click="debugUiPressed" active="~debugUiEnabled" ignore-layout="true" />
 </vertical>

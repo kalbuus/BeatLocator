@@ -29,7 +29,7 @@
     </horizontal>
 
     <horizontal id="difficulty-row" ignore-layout="true"
-                preferred-width="112" preferred-height="12.65"
+                preferred-width="112" preferred-height="12.5"
                 child-control-width="false" child-control-height="false"
                 child-expand-width="false" child-expand-height="false"
                 child-align="MiddleCenter">
@@ -40,7 +40,7 @@
                src="BeatLocator.Assets.difficulty_icon.png"
                ignore-layout="true" preserve-aspect="true" />
         <text id="difficulty-label"
-              text="DIFFICULTY&#10;&lt;size=76%&gt;&lt;color=#9AABBE&gt;How hard should it be?&lt;/color&gt;&lt;/size&gt;"
+              text="&lt;b&gt;DIFFICULTY&lt;/b&gt;&#10;&lt;size=76%&gt;&lt;color=#9AABBE&gt;How hard should it be?&lt;/color&gt;&lt;/size&gt;"
               align="MidlineLeft" font-size="3.4" word-wrap="false" />
         <horizontal id="difficulty-options"
                     preferred-width="73.4" preferred-height="6.9"
@@ -56,7 +56,7 @@
     </horizontal>
 
     <horizontal id="duration-row" ignore-layout="true"
-                preferred-width="112" preferred-height="12.65"
+                preferred-width="112" preferred-height="12.5"
                 child-control-width="false" child-control-height="false"
                 child-expand-width="false" child-expand-height="false"
                 child-align="MiddleCenter">
@@ -67,7 +67,7 @@
                src="BeatLocator.Assets.duration_icon.png"
                ignore-layout="true" preserve-aspect="true" />
         <text id="duration-label"
-              text="DURATION&#10;&lt;size=76%&gt;&lt;color=#9AABBE&gt;How long should it be?&lt;/color&gt;&lt;/size&gt;"
+              text="&lt;b&gt;DURATION&lt;/b&gt;&#10;&lt;size=76%&gt;&lt;color=#9AABBE&gt;How long should it be?&lt;/color&gt;&lt;/size&gt;"
               align="MidlineLeft" font-size="3.4" word-wrap="false" />
         <horizontal id="duration-options"
                     preferred-width="73.4" preferred-height="6.9"
@@ -78,12 +78,12 @@
             <button text="SHORT" preferred-width="14.2" preferred-height="6.9" pad="0" />
             <button text="SMALL" preferred-width="14.2" preferred-height="6.9" pad="0" />
             <button text="NORMAL" preferred-width="14.2" preferred-height="6.9" pad="0" />
-            <button text="LONG" preferred-width="14.2" preferred-height="6.9" pad="0" />
+            <button text="L O N G" preferred-width="14.2" preferred-height="6.9" pad="0" />
         </horizontal>
     </horizontal>
 
     <horizontal id="played-row" ignore-layout="true"
-                preferred-width="112" preferred-height="12.65"
+                preferred-width="112" preferred-height="12.5"
                 child-control-width="false" child-control-height="false"
                 child-expand-width="false" child-expand-height="false"
                 child-align="MiddleCenter">
@@ -93,7 +93,7 @@
         <image id="played-icon" src="BeatLocator.Assets.played_icon.png"
                ignore-layout="true" preserve-aspect="true" />
         <text id="played-label"
-              text="PLAYED BY ME&#10;&lt;size=76%&gt;&lt;color=#9AABBE&gt;Show maps you've played?&lt;/color&gt;&lt;/size&gt;"
+              text="&lt;b&gt;PLAYED BY ME&lt;/b&gt;&#10;&lt;size=76%&gt;&lt;color=#9AABBE&gt;Show maps you've played?&lt;/color&gt;&lt;/size&gt;"
               align="MidlineLeft" font-size="3.4" word-wrap="false" />
         <horizontal id="played-options"
                     preferred-width="73.4" preferred-height="6.9"
@@ -107,13 +107,13 @@
     </horizontal>
 
     <horizontal id="modifier-options" ignore-layout="true"
-                preferred-width="112" preferred-height="12.65"
+                preferred-width="112" preferred-height="12.5"
                 child-control-width="false" child-control-height="false"
                 child-expand-width="false" child-expand-height="false"
                 child-align="MiddleCenter">
         <button id="two-saber-modifier-button" text=""
                 stroke-visible="false" on-click="toggleTwoSaber"
-                preferred-height="12.65" pad="0">
+                preferred-height="12.5" pad="0">
             <image id="two-saber-modifier-icon"
                    src="BeatLocator.Assets.two_saber_icon.png"
                    ignore-layout="true" preserve-aspect="true" />
@@ -125,7 +125,7 @@
         </button>
         <button id="secret-modifier-button" text=""
                 stroke-visible="false" on-click="toggleSecretDifficulty"
-                preferred-height="12.65" pad="0">
+                preferred-height="12.5" pad="0">
             <image id="secret-modifier-icon"
                    src="BeatLocator.Assets.secret_difficulty_icon.png"
                    ignore-layout="true" preserve-aspect="true" />
@@ -157,16 +157,17 @@
 
     <button id="gameplay-settings-button" text="" on-click="gameplay-settings"
             hover-hint="Settings &amp; modifiers" ignore-layout="true"
-            preferred-width="10" preferred-height="11.5">
-        <image src="#SettingsIcon" ignore-layout="true" preserve-aspect="true"
-               anchor-min="0.5 0.5" anchor-max="0.5 0.5"
-               anchored-position="0 0" size-delta="3.5 3.5" raycast-target="false" />
+            stroke-visible="false" pad="0"
+            preferred-width="6.2" preferred-height="6.2">
     </button>
     <button id="find-button" text="" stroke-visible="false"
             on-click="findPressed" ignore-layout="true"
-            preferred-width="112" preferred-height="11.5" pad="0">
+            preferred-width="112" preferred-height="11.15" pad="0">
         <image id="find-artwork" ignore-layout="true"
                preserve-aspect="false" />
+        <text id="find-label" text="FIND SOME MAPS!"
+              ignore-layout="true" align="Center" font-size="8"
+              word-wrap="false" />
     </button>
     <button text="CANCEL" on-click="cancel-loading" active="~searchInProgress"
             ignore-layout="true" anchor-pos-y="-73"

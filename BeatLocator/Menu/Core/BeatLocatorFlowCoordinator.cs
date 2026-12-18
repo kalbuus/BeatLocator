@@ -743,17 +743,17 @@ internal sealed partial class BeatLocatorFlowCoordinator : FlowCoordinator
     }
 
     // Keep the provider's forward and return paths opposite on the same axis.
-    // BeatLeader's vertical motion is unchanged; ScoreSaber uses the other
-    // horizontal direction from the first implementation.
+    // BeatSaver enters from the left and returns in the opposite direction.
+    // ScoreSaber uses the opposite horizontal transition; BeatLeader is vertical.
     private ViewController.AnimationType ForwardProviderAnimationType =>
-        _rankingProvider == RankingProvider.BeatLeader
-            ? ViewController.AnimationType.Out
-            : ViewController.AnimationType.In;
-
-    private ViewController.AnimationType ReverseProviderAnimationType =>
-        _rankingProvider == RankingProvider.BeatLeader
+        _rankingProvider == RankingProvider.ScoreSaber
             ? ViewController.AnimationType.In
             : ViewController.AnimationType.Out;
+
+    private ViewController.AnimationType ReverseProviderAnimationType =>
+        _rankingProvider == RankingProvider.ScoreSaber
+            ? ViewController.AnimationType.Out
+            : ViewController.AnimationType.In;
 
     private ViewController.AnimationDirection ProviderAnimationDirection =>
         _rankingProvider == RankingProvider.BeatLeader

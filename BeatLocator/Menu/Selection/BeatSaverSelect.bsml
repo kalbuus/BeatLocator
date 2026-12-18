@@ -1,89 +1,80 @@
-<vertical id="beatsaver-root" preferred-width="112" preferred-height="100"
-          child-control-width="false" child-control-height="false"
-          child-expand-width="false" child-expand-height="false"
-          child-align="UpperCenter" spacing="1.5">
-    <horizontal preferred-width="112" preferred-height="10" child-control-width="false"
-                child-control-height="false" child-expand-width="false" child-expand-height="false"
-                child-align="MiddleCenter" spacing="6">
-        <text text="BeatSaver" font-size="4" preferred-width="23" preferred-height="7" />
-        <image src="BeatLocator.Assets.logo.png" preferred-width="45.2" preferred-height="5" preserve-aspect="true" />
-        <button text="BACK" on-click="exitPressed" preferred-width="24" preferred-height="7" />
+<vertical id="root" preferred-width="112" preferred-height="136" child-control-width="false" child-control-height="false">
+    <image src="BeatLocator.Assets.logo.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 23.2" size-delta="60 7.3" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.bs_logo.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-38.5 23.2" size-delta="7.3 7.3" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.row.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 7.4" size-delta="112 12.5" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.nps.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-50.1 7.4" size-delta="6.2 6.2" preserve-aspect="false" raycast-target="false" />
+    <text text="NPS" font-size="3.15" color="#FFFFFF" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-33.1 9.3" size-delta="22.9 4" align="Left" word-wrap="false" />
+    <text text="How intense should it be?" font-size="2.38" color="#9FB6C5" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-33.1 5.7" size-delta="22.9 4" align="Left" word-wrap="false" />
+    <horizontal id="npsGroup" ignore-layout="true" child-control-width="false" child-control-height="false">
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
     </horizontal>
-    <text text="Choose your intensity. Ranked and unranked maps. No profile needed."
-          font-size="2.4" color="#9E9E9E" preferred-width="110" preferred-height="4" align="Center" />
-    <horizontal preferred-width="110" preferred-height="9" pad="1"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <text text="NPS" hover-hint="Average notes per second. This estimates intensity, not technical difficulty."
-              align="Left" color="#9E9E9E" font-size="3"
-              preferred-width="18" preferred-height="7" />
-        <text-segments id="nps-segments" data="npsOptions" select-cell="npsSelected"
-                       preferred-width="88" preferred-height="7" size-delta-y="7" />
-        <image id="nps-slider" ignore-layout="true" />
+    <image src="BeatLocator.Assets.BeatSaver.row.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 -6" size-delta="112 12.5" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.style.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-50.1 -6" size-delta="6.2 6.2" preserve-aspect="false" raycast-target="false" />
+    <text text="STYLE" font-size="3.15" color="#FFFFFF" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-33.1 -4.1" size-delta="22.9 4" align="Left" word-wrap="false" />
+    <text text="What kind of map?" font-size="2.38" color="#9FB6C5" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-33.1 -7.7" size-delta="22.9 4" align="Left" word-wrap="false" />
+    <horizontal id="styleGroup" ignore-layout="true" child-control-width="false" child-control-height="false">
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
     </horizontal>
-    <horizontal preferred-width="110" preferred-height="9" pad="1"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <text text="NJS" hover-hint="Note jump speed: how fast notes approach you. ANY leaves this unrestricted."
-              align="Left" color="#9E9E9E" font-size="3"
-              preferred-width="18" preferred-height="7" />
-        <text-segments id="njs-segments" data="njsOptions" select-cell="njsSelected"
-                       preferred-width="88" preferred-height="7" size-delta-y="7" />
-        <image id="njs-slider" ignore-layout="true" />
+    <image src="BeatLocator.Assets.BeatSaver.row.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 -19.4" size-delta="112 12.5" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.duration.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-50.1 -19.4" size-delta="6.2 6.2" preserve-aspect="false" raycast-target="false" />
+    <text text="DURATION" font-size="3.15" color="#FFFFFF" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-33.1 -17.5" size-delta="22.9 4" align="Left" word-wrap="false" />
+    <text text="How long should it be?" font-size="2.38" color="#9FB6C5" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-33.1 -21.1" size-delta="22.9 4" align="Left" word-wrap="false" />
+    <horizontal id="durationGroup" ignore-layout="true" child-control-width="false" child-control-height="false">
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
+        <button text="-" pad="0" stroke-visible="false" ignore-layout="true" />
     </horizontal>
-    <horizontal preferred-width="110" preferred-height="9" pad="1"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <text text="Style" hover-hint="BeatSaver map tags. Untagged maps are included only with ANY."
-              align="Left" color="#9E9E9E" font-size="3"
-              preferred-width="18" preferred-height="7" />
-        <text-segments id="style-segments" data="styleOptions" select-cell="styleSelected"
-                       preferred-width="88" preferred-height="7" size-delta-y="7" />
-        <image id="style-slider" ignore-layout="true" />
+    <image src="BeatLocator.Assets.BeatSaver.half.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-28.2 -32.8" size-delta="55.6 12.5" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.njs.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-50.1 -32.8" size-delta="6.2 6.2" preserve-aspect="false" raycast-target="false" />
+    <text text="NJS" font-size="3.15" color="#FFFFFF" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-36.8 -30.9" size-delta="15.4 4" align="Left" word-wrap="false" />
+    <text text="Note jump speed" font-size="2.38" color="#9FB6C5" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-36.8 -34.5" size-delta="15.4 4" align="Left" word-wrap="false" />
+    <dropdown-list-setting id="njsDropdown" text="" choices="njsOptions" value="njsChoice" apply-on-change="true" ignore-layout="true" />
+    <button id="njsButton" text="" ignore-layout="true" pad="0" stroke-visible="false" hover-hint="Note jump speed. ANY leaves this unrestricted.">
+        <text text="ANY" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <image src="BeatLocator.Assets.BeatSaver.half.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="28.2 -32.8" size-delta="55.6 12.5" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.quality.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="6.3 -32.8" size-delta="6.2 6.2" preserve-aspect="false" raycast-target="false" />
+    <text text="QUALITY" font-size="3.15" color="#FFFFFF" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="19.6 -30.9" size-delta="15.4 4" align="Left" word-wrap="false" />
+    <text text="Map rating" font-size="2.38" color="#9FB6C5" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="19.6 -34.5" size-delta="15.4 4" align="Left" word-wrap="false" />
+    <dropdown-list-setting id="qualityDropdown" text="" choices="qualityOptions" value="qualityChoice" apply-on-change="true" ignore-layout="true" />
+    <button id="qualityButton" text="" ignore-layout="true" pad="0" stroke-visible="false" hover-hint="GOOD: 80%+, 10 votes. TOP: 90%+, 30 votes. CURATED: selected by curators.">
+        <text text="ANY" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <button id="standard" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="toggleStandard">
+        <text text="TWO SABER ONLY" ignore-layout="true" align="Center" word-wrap="false" />
+        <text text="Only maps with two sabers" ignore-layout="true" align="Left" word-wrap="false" color="#9FB6C5" />
+    </button>
+    <button id="secret" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="toggleSecret">
+        <text text="SECRET DIFFICULTY" ignore-layout="true" align="Center" word-wrap="false" />
+        <text text="Song stars are now a mystery" ignore-layout="true" align="Left" word-wrap="false" color="#9FB6C5" />
+    </button>
+    <button id="smallStandard" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="toggleStandard">
+    </button>
+    <button id="smallSecret" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="toggleSecret">
+    </button>
+    <button id="bot" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="toggleBot">
+    </button>
+    <button id="findButton" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="findPressed">
+        <text text="FIND SOME MAPS!" ignore-layout="true" align="Center" word-wrap="false" />
+    </button>
+    <button id="settings" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="gameplay-settings">
+    </button>
+    <button id="cross" text="" ignore-layout="true" pad="0" stroke-visible="false" on-click="exitPressed">
+    </button>
+    <horizontal id="speech" ignore-layout="true" child-control-width="false" child-control-height="false">
+    <image src="BeatLocator.Assets.BeatSaver.tail.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="-36.5 0" size-delta="2.4 2.6" preserve-aspect="false" raycast-target="false" />
+    <image src="BeatLocator.Assets.BeatSaver.bubble.png" ignore-layout="true" anchor-min="0.5 0.5" anchor-max="0.5 0.5" anchored-position="0 0" size-delta="71 11.5" preserve-aspect="false" raycast-target="false" />
+        <text id="line" text="" ignore-layout="true" align="Left" word-wrap="true" />
     </horizontal>
-    <horizontal preferred-width="110" preferred-height="9" pad="1"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <text text="Duration" align="Left" color="#9E9E9E" font-size="3"
-              preferred-width="18" preferred-height="7" />
-        <text-segments id="duration-segments" data="durationOptions" select-cell="durationSelected"
-                       preferred-width="88" preferred-height="7" size-delta-y="7" />
-        <image id="duration-slider" ignore-layout="true" />
-    </horizontal>
-    <horizontal preferred-width="110" preferred-height="9" pad="1"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <text text="Quality" hover-hint="GOOD: score 80%+, 10 votes. TOP: 90%+, 30 votes. CURATED: selected by BeatSaver curators."
-              align="Left" color="#9E9E9E" font-size="3"
-              preferred-width="18" preferred-height="7" />
-        <text-segments id="quality-segments" data="qualityOptions" select-cell="qualitySelected"
-                       preferred-width="88" preferred-height="7" size-delta-y="7" />
-        <image id="quality-slider" ignore-layout="true" />
-    </horizontal>
-    <horizontal preferred-width="110" preferred-height="8" spacing="4"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <button id="standard-button" text="" on-click="toggleStandard" stroke-visible="false"
-                preferred-width="51" preferred-height="7" pad="0">
-            <text id="standard-label" text="TWO SABER ONLY" font-size="3" align="Center" word-wrap="false" />
-        </button>
-        <button id="secret-button" text="" on-click="toggleSecret" stroke-visible="false"
-                preferred-width="51" preferred-height="7" pad="0">
-            <text id="secret-label" text="SECRET DIFFICULTY" font-size="3" align="Center" word-wrap="false" />
-        </button>
-    </horizontal>
-    <horizontal preferred-width="106" preferred-height="10" spacing="2"
-                child-control-width="false" child-control-height="false"
-                child-expand-width="false" child-expand-height="false" child-align="MiddleCenter">
-        <button text="" on-click="gameplay-settings" hover-hint="Settings &amp; modifiers"
-                preferred-width="8" preferred-height="10">
-            <image src="#SettingsIcon" ignore-layout="true" preserve-aspect="true"
-                   anchor-min="0.5 0.5" anchor-max="0.5 0.5"
-                   anchored-position="0 0" size-delta="3.5 3.5" raycast-target="false" />
-        </button>
-        <action-button id="find-button" text="~findButtonText" on-click="findPressed"
-                       preferred-width="96" preferred-height="10" />
-    </horizontal>
-    <button text="CANCEL" on-click="cancelLoading" active="~searchInProgress"
-            preferred-width="38" preferred-height="7" />
 </vertical>

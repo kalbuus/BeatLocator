@@ -5,15 +5,6 @@ using BeatLocator.Dialogue;
 
 namespace BeatLocator.Installers;
 
-// An installer is where related bindings are grouped together. A binding sets up an object for injection.
-// Zenject will handle object creation and figure out what needs to be injected automatically.
-// It's recommended to check the Zenject documentation to learn more about dependency injection and why it exists.
-// https://github.com/Mathijs-Bakker/Extenject?tab=readme-ov-file#what-is-dependency-injection
-
-// This particular installer relates to bindings that are used during Beat Saber's initialization, and are made
-// available in any context, whether that be in the menu, or during a map.
-// It is related to the PCAppInit installer in the base game.
-
 internal class AppInstaller : Installer
 {
     private readonly PluginConfig pluginConfig;
@@ -25,18 +16,18 @@ internal class AppInstaller : Installer
 
     public override void InstallBindings()
     {
-        // This allows the same instance of PluginConfig to be injected into in any class anywhere in the plugin
+        // PluginConfig Singleton
         Container.BindInstance(pluginConfig).AsSingle();
 
         // Apply saved settings once on startup and expose the same coordinator
         // to the Mod Settings UI for later Apply/OK presses.
         Container.BindInterfacesAndSelfTo<SettingsApplicator>().AsSingle();
         Container.Bind<ISettingsApplier>().To<BeatLocatorSettingsApplier>().AsSingle();
-        Container.Bind<BotDialogueSessionState>().AsSingle();
+        Container.Bind<BotDialogueSessionState>().AsSingle(); // TODO: needs reworking
 
         // Post-level tracking is app-scoped so the armed roulette session survives
         // the Menu -> Gameplay -> Menu scene transition.
-        Container.BindInterfacesAndSelfTo<BeatLeaderUploadObserver>().AsSingle();
+        Container.BindInterfacesAndSelfTo<BeatLeaderUploadObserver>().AsSingle(); // Maybe there is a better way of doing it?
         Container.Bind<PostLevelPpResolver>().AsSingle();
         Container.Bind<PostLevelUiState>().AsSingle();
         Container.Bind<RoulettePlaySessionManager>().AsSingle();

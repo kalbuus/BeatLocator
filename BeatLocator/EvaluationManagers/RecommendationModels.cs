@@ -80,8 +80,13 @@ internal sealed class RecommendationMap
     public List<RecommendationDifficulty>? Difficulties { get; set; }
 }
 
+// TODO: split RecommendationDifficulty into BeatSaver and Bl+SS classes
+
 internal class RecommendationDifficulty
 {
+    [JsonIgnore]
+    internal string? StyleEvidence { get; set; }
+
     [JsonIgnore]
     public float? Nps { get; set; }
 

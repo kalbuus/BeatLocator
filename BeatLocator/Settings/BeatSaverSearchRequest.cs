@@ -5,6 +5,7 @@ namespace BeatLocator.Settings;
 /// <summary>Explicit map preferences; no ranking profile is needed.</summary>
 internal sealed class BeatSaverSearchRequest
 {
+    // TODO: wth is it doing in settings
     internal static readonly string[] NpsLabels = { "ANY", "0–2", "2–4", "4–6", "6–9", "9–15" };
     internal static readonly string[] NjsLabels = { "ANY", "10–14", "14–18", "18–22", "22–30" };
     internal static readonly string[] StyleLabels = { "ANY", "BALANCED", "TECH", "SPEED", "DANCE" };

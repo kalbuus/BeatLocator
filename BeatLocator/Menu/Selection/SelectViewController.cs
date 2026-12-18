@@ -1,11 +1,7 @@
-using System;
 using System.Collections;
 using BeatSaberMarkupLanguage.Attributes;
-using BeatSaberMarkupLanguage.Components;
 using BeatSaberMarkupLanguage.ViewControllers;
-using HMUI;
 using IPA.Loader;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
@@ -16,42 +12,14 @@ public class SelectViewController : BSMLAutomaticViewController
 {
     private const string FeedbackUrl =
         "https://docs.google.com/forms/d/e/1FAIpQLScuMAm1XBrDSmW3VGs5oYQw_WkMC3xXz_o9N_OV9fYRN0LJzQ/viewform?usp=sharing&ouid=110581073513055024563";
-    private const string NineSliceResource =
-        "BeatLocator.Assets.9slice_bg.png";
-    private const string ExitIconResource =
-        "BeatLocator.Assets.x_mark.png";
-
-    [UIComponent("exit-button")]
-    private Button _exitButton = null!;
-    [UIComponent("exit-icon")]
-    private Image _exitIcon = null!;
-    [UIComponent("menu-root")]
-    private RectTransform _menuRoot = null!;
-
-    [UIComponent("beatsaver-button")]
-    private Button _beatSaverButton = null!;
-    [UIComponent("beatsaver-background")]
-    private Image _beatSaverBackground = null!;
-    [UIComponent("beatsaver-logo")]
-    private Image _beatSaverLogo = null!;
-    [UIComponent("beatsaver-label")]
-    private TMP_Text _beatSaverLabel = null!;
-    [UIComponent("beatleader-button")]
-    private Button _beatLeaderButton = null!;
-    [UIComponent("beatleader-background")]
-    private Image _beatLeaderBackground = null!;
-    [UIComponent("beatleader-logo")]
-    private Image _beatLeaderLogo = null!;
-    [UIComponent("beatleader-label")]
-    private TMP_Text _beatLeaderLabel = null!;
-    [UIComponent("scoresaber-button")]
-    private Button _scoreSaberButton = null!;
-    [UIComponent("scoresaber-background")]
-    private Image _scoreSaberBackground = null!;
-    [UIComponent("scoresaber-logo")]
-    private Image _scoreSaberLogo = null!;
-    [UIComponent("scoresaber-label")]
-    private TMP_Text _scoreSaberLabel = null!;
+    [UIComponent("bs")] private Button _bs = null!;
+    [UIComponent("bl")] private Button _bl = null!;
+    [UIComponent("ss")] private Button _ss = null!;
+    [UIComponent("feedback")] private Button _feedback = null!;
+    [UIComponent("credits")] private Button _credits = null!;
+    [UIComponent("cross")] private Button _cross = null!;
+    [UIComponent("debug")] private Button _debug = null!;
+    [UIComponent("menu-root")] private RectTransform _menuRoot = null!;
 
     private bool IsBeatLeaderInstalled => PluginManager.GetPluginFromId("BeatLeader") != null;
     private bool IsScoreSaberInstalled => PluginManager.GetPluginFromId("ScoreSaber") != null;
@@ -61,9 +29,6 @@ public class SelectViewController : BSMLAutomaticViewController
     public string ScoreSaberButtonHover => IsScoreSaberInstalled ? "Play ScoreSaber Ranked Maps Based On Your Skills" : "ScoreSaber Mod Is Not Installed";
 
     private BeatLocatorFlowCoordinator _flowCoordinator = null!;
-    private Sprite? _nineSliceSprite;
-    private Sprite? _exitIconSprite;
-
     [Inject]
     private void Construct(BeatLocatorFlowCoordinator flowCoordinator)
     {
@@ -73,34 +38,24 @@ public class SelectViewController : BSMLAutomaticViewController
     [UIAction("#post-parse")]
     private void PostParse()
     {
-        _nineSliceSprite ??= RankingSelectViewSupport.LoadSprite(NineSliceResource);
-        _exitIconSprite ??= RankingSelectViewSupport.LoadSprite(ExitIconResource);
-        var exitVisual = _exitButton.gameObject
-            .AddComponent<ExitButtonVisual>();
-        exitVisual.Initialize(
-            _exitButton,
-            _exitIcon,
-            _nineSliceSprite,
-            _exitIconSprite);
-
-        _beatLeaderButton.interactable = IsBeatLeaderInstalled;
-        _scoreSaberButton.interactable = IsScoreSaberInstalled;
-
-        RemoveNativeButtonBackground(
-            _beatSaverButton,
-            _beatSaverBackground,
-            _beatSaverLogo,
-            _beatSaverLabel);
-        RemoveNativeButtonBackground(
-            _beatLeaderButton,
-            _beatLeaderBackground,
-            _beatLeaderLogo,
-            _beatLeaderLabel);
-        RemoveNativeButtonBackground(
-            _scoreSaberButton,
-            _scoreSaberBackground,
-            _scoreSaberLogo,
-            _scoreSaberLabel);
+        MenuArtwork.Root(_menuRoot);
+        var group = _menuRoot.gameObject.AddComponent<ButtonHoverFadeGroup>();
+        void Card(Button button, string name, float x, bool available)
+        {
+            button.interactable = available;
+            MenuArtwork.Button(button, group, "Main", name, x, -14f, 36.1f, 58.4f);
+            MenuArtwork.Caption(button, 0f, -12f, 35f, 8f, 5.3f);
+            if (!available) button.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+        }
+        Card(_bs, "bs", -37.95f, true);
+        Card(_bl, "bl", 0f, IsBeatLeaderInstalled);
+        Card(_ss, "ss", 37.95f, IsScoreSaberInstalled);
+        MenuArtwork.Button(_feedback, group, "Main", "feedback", -24f, -57.4f, 45.3f, 11.5f);
+        MenuArtwork.Button(_credits, group, "Main", "credits", 24f, -57.4f, 45.3f, 11.5f);
+        MenuArtwork.Caption(_feedback, 6f, 0f, 27f, 9f, 4.5f);
+        MenuArtwork.Caption(_credits, 6f, 0f, 27f, 9f, 4.5f);
+        MenuArtwork.Button(_cross, group, "Main", "cross", 64.2f, 23.2f, 6.2f, 6.2f);
+        if (_debug) MenuArtwork.Place(_debug.transform, -64f, 23.2f, 15f, 7f);
     }
 
     protected override void DidActivate(
@@ -134,63 +89,9 @@ public class SelectViewController : BSMLAutomaticViewController
         Canvas.ForceUpdateCanvases();
     }
 
-    private static void RemoveNativeButtonBackground(
-        Button button,
-        Image customBackground,
-        Image customLogo,
-        TMP_Text customLabel)
-    {
-        button.transition = Selectable.Transition.None;
-
-        foreach (var staticAnimations in
-                 button.GetComponentsInChildren<ButtonStaticAnimations>(true))
-        {
-            staticAnimations.enabled = false;
-        }
-
-        foreach (var spriteSwap in
-                 button.GetComponentsInChildren<ButtonSpriteSwap>(true))
-        {
-            spriteSwap.enabled = false;
-        }
-
-        foreach (var animation in
-                 button.GetComponentsInChildren<Animation>(true))
-        {
-            animation.Stop();
-            animation.enabled = false;
-        }
-
-        foreach (var strokable in
-                 button.GetComponentsInChildren<Strokable>(true))
-        {
-            strokable.SetType(Strokable.StrokeType.None);
-            strokable.enabled = false;
-        }
-
-        foreach (var graphic in button.GetComponentsInChildren<Graphic>(true))
-        {
-            if (graphic == customBackground ||
-                graphic == customLogo ||
-                graphic == customLabel)
-            {
-                continue;
-            }
-
-            graphic.raycastTarget = false;
-            graphic.enabled = false;
-        }
-
-        customBackground.enabled = true;
-        customBackground.color = Color.white;
-        customBackground.raycastTarget = true;
-        button.targetGraphic = customBackground;
-
-        var backgroundTransition =
-            button.gameObject.GetComponent<PlatformButtonBackgroundTransition>() ??
-            button.gameObject.AddComponent<PlatformButtonBackgroundTransition>();
-        backgroundTransition.Initialize(button, customBackground);
-    }
+    [UIAction("creditsPressed")]
+    private void OnCreditsPressed() =>
+        _flowCoordinator.ShowPopup("CREDITS", "BeatLocator by kalbuus\n\nMap services\nBeatSaver  •  BeatLeader  •  ScoreSaber");
 
     [UIAction("bsPressed")]
     private void OnBeatSaverPressed()

@@ -29,6 +29,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="Assets\Main\*.png" />
+        <EmbeddedResource Include="Assets\BeatSaver\*.png" />
+        <EmbeddedResource Include="Assets\BeatLeader\*.png" />
+        <EmbeddedResource Include="Assets\ScoreSaber\**\*.png" />
         <EmbeddedResource Include="Menu\Debug\DebugUiViewController.bsml"
                           LogicalName="BeatLocator.Menu.DebugUiViewController.bsml"
                           Condition="'$(BeatLocatorDebugUI)' == 'true'" />

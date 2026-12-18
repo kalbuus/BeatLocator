@@ -23,8 +23,12 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
     private const float BotSpeechMinimumFontSize = 2.2f;
     private const float BotSpeechFontStep = 0.1f;
     private const float BotSpeechWidthSafetyFactor = 0.78f;
+    private const float BotLayoutDuration = 0.3f;
+    private float _botCollapseAmount;
+    private CanvasGroup? _speechBackgroundGroup;
+    private CanvasGroup? _speechTextGroup;
     private static readonly Color ScoreSaberAccent =
-        new Color32(255, 211, 24, 255);
+        new Color32(234, 189, 1, 255);
 
     [UIComponent("scoresaber-menu-root")]
     private readonly RectTransform _menuRoot = null!;
@@ -106,6 +110,8 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
     private readonly Button _findButton = null!;
     [UIComponent("find-artwork")]
     private readonly Image _findArtwork = null!;
+    [UIComponent("find-label")]
+    private readonly TMP_Text _findLabel = null!;
 
     private BeatLocatorFlowCoordinator _flowCoordinator = null!;
     private RankingSearchPreferences _preferences = null!;
@@ -122,17 +128,18 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
     private bool _hasBotDialogueForCurrentVisit;
     private string _botDialogueVisit = "returning";
     private MotionScope? _motion;
-    private SelectionOptionButtonVisual[] _difficultyVisuals =
-        Array.Empty<SelectionOptionButtonVisual>();
-    private SelectionOptionButtonVisual[] _playedVisuals =
-        Array.Empty<SelectionOptionButtonVisual>();
-    private SelectionOptionButtonVisual[] _durationVisuals =
-        Array.Empty<SelectionOptionButtonVisual>();
+    private BeatLeaderButtonVisual[] _difficultyVisuals =
+        Array.Empty<BeatLeaderButtonVisual>();
+    private BeatLeaderButtonVisual[] _playedVisuals =
+        Array.Empty<BeatLeaderButtonVisual>();
+    private BeatLeaderButtonVisual[] _durationVisuals =
+        Array.Empty<BeatLeaderButtonVisual>();
     private AdaptiveModifierButtonLayout? _modifierLayout;
     private ButtonHoverFadeGroup? _hoverFadeGroup;
-    private ButtonHoverFadeVisual? _findHoverVisual;
-    private ModifierButtonVisual? _twoSaberModifierVisual;
-    private ModifierButtonVisual? _secretModifierVisual;
+    private BeatLeaderButtonVisual? _findHoverVisual;
+    private BeatLeaderButtonVisual? _botVisual;
+    private BeatLeaderButtonVisual? _twoSaberModifierVisual;
+    private BeatLeaderButtonVisual? _secretModifierVisual;
 
     [UIValue("difficulties")]
     public List<string> DifficultiesList { get; set; } =
@@ -173,6 +180,7 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         _twoSaberEnabled = preferences.TwoSaberEnabled;
         _secretEnabled = preferences.SecretDifficultyEnabled;
         _botSpeechEnabled = preferences.BotSpeechEnabled;
+        _botCollapseAmount = _botSpeechEnabled ? 0f : 1f;
         PersistSelections();
     }
 
@@ -184,147 +192,61 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
             return;
         }
 
-        var selectedButtonSprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberSelectedButtonResource);
-        var unselectedButtonSprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberButtonResource);
-        var hoverButtonSprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberHoverButtonResource);
-        var longSelectedButtonSprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberLongSelectedButtonResource);
-        var longUnselectedButtonSprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberLongButtonResource);
-        var longHoverButtonSprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberLongHoverButtonResource);
-        var rowBackgroundSprite = RankingSelectViewSupport.LoadSlicedSprite(
-            RankingSelectViewSupport.ScoreSaberRowBackgroundResource,
-            new Vector4(22f, 20f, 22f, 20f),
-            10f,
-            1.8f);
-        var selectedModifierSprite = RankingSelectViewSupport.LoadSlicedSprite(
-            RankingSelectViewSupport.ScoreSaberSelectedModifierResource,
-            new Vector4(18f, 18f, 18f, 18f),
-            10f,
-            1.8f);
-        var unselectedModifierSprite = RankingSelectViewSupport.LoadSlicedSprite(
-            RankingSelectViewSupport.ScoreSaberUnselectedModifierResource,
-            new Vector4(18f, 18f, 18f, 18f),
-            10f,
-            1.8f);
-        var hoverModifierSprite = RankingSelectViewSupport.LoadSlicedSprite(
-            RankingSelectViewSupport.ScoreSaberHoverModifierResource,
-            new Vector4(18f, 18f, 18f, 18f),
-            10f);
-
         LayoutMenu();
         ApplyReferenceTypography();
         TintProviderArtwork();
-        _hoverFadeGroup = _menuRoot.gameObject
-            .AddComponent<ButtonHoverFadeGroup>();
+        _hoverFadeGroup = _menuRoot.gameObject.AddComponent<ButtonHoverFadeGroup>();
+        var segmentSprites = LoadButtonStates("segment_button", true);
+        var rowBackgroundSprite = RankingSelectViewSupport.LoadSprite(
+            "BeatLocator.Assets.ScoreSaber.row_background.png");
 
-        _exitArtwork.sprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.CrossButtonResource);
-        _exitArtwork.preserveAspect = true;
-        StaticSpriteButtonVisual.Initialize(
-            _exitButton,
-            _exitArtwork,
-            new Vector2(1.2f, 1.2f));
-        var exitHoverVisual = _exitButton.gameObject
-            .AddComponent<ButtonHoverFadeVisual>();
-        exitHoverVisual.Initialize(
-            _exitButton,
-            RankingSelectViewSupport.LoadSprite(
-                RankingSelectViewSupport.CrossHoverResource),
-            _exitArtwork,
-            _hoverFadeGroup,
-            matchArtworkRect: true,
-            crossFadeArtwork: true);
+        _exitButton.gameObject.AddComponent<BeatLeaderButtonVisual>().Initialize(
+            _exitButton, LoadButtonStates("close"), _hoverFadeGroup,
+            rendererTemplate: _exitArtwork);
+        _gameplaySettingsButton.gameObject.AddComponent<BeatLeaderButtonVisual>().Initialize(
+            _gameplaySettingsButton, LoadButtonStates("settings"), _hoverFadeGroup);
 
-        _botArtwork.sprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberBotResource);
-        _botArtwork.preserveAspect = true;
-        StaticSpriteButtonVisual.Initialize(
-            _botButton,
-            _botArtwork,
-            new Vector2(0.6f, 0.6f));
-        _botSpeechBackground.sprite = RankingSelectViewSupport.LoadDuotoneSprite(
-            RankingSelectViewSupport.BotSpeechBubbleResource,
-            new Color32(13, 18, 33, 255),
-            ScoreSaberAccent);
+        _botVisual = _botButton.gameObject.AddComponent<BeatLeaderButtonVisual>();
+        _botVisual.Initialize(_botButton, LoadButtonStates("botlocator", true, "speech"),
+            _hoverFadeGroup, _botSpeechEnabled, rendererTemplate: _botArtwork);
+        _botSpeechBackground.sprite = RankingSelectViewSupport.LoadSprite(
+            "BeatLocator.Assets.ScoreSaber.speech_bubble.png");
+        _botSpeechBackground.type = Image.Type.Simple;
+        _botSpeechBackground.color = Color.white;
         _botSpeechBackground.raycastTarget = false;
+        _botSpeechText.raycastTarget = false;
 
-        _findArtwork.sprite = RankingSelectViewSupport.LoadSprite(
-            RankingSelectViewSupport.ScoreSaberFindMapsButtonResource);
-        _findArtwork.raycastTarget = false;
-        StaticSpriteButtonVisual.Initialize(
-            _findButton,
-            _findArtwork,
-            new Vector2(0.6f, 0.8f));
-        _findHoverVisual = _findButton.gameObject
-            .AddComponent<ButtonHoverFadeVisual>();
-        _findHoverVisual.Initialize(
-            _findButton,
-            RankingSelectViewSupport.LoadSprite(
-                RankingSelectViewSupport.ScoreSaberFindMapsHoverResource),
-            _findArtwork,
-            _hoverFadeGroup);
+        _findHoverVisual = _findButton.gameObject.AddComponent<BeatLeaderButtonVisual>();
+        _findHoverVisual.Initialize(_findButton, LoadButtonStates("find_some_maps"),
+            _hoverFadeGroup, selectionLabel: _findLabel, rendererTemplate: _findArtwork,
+            idleTextColor: Color.white, activeTextColor: new Color32(9, 33, 45, 255),
+            highlightLabelOnHover: true);
         _findButton.interactable = !_searchInProgress;
         _findHoverVisual.SetHoverEnabled(!_searchInProgress);
 
         InitializeRowBackground(_difficultyRowBackground, rowBackgroundSprite);
         InitializeRowBackground(_durationRowBackground, rowBackgroundSprite);
         InitializeRowBackground(_playedRowBackground, rowBackgroundSprite);
-
-        _difficultyVisuals = InitializeOptionGroup(
-            _difficultyOptions,
-            _selectedDifficulty,
-            OnDifficultySelected,
-            unselectedButtonSprite,
-            selectedButtonSprite,
-            hoverButtonSprite,
-            _hoverFadeGroup);
-        _durationVisuals = InitializeOptionGroup(
-            _durationOptions,
-            _selectedDuration,
-            OnDurationSelected,
-            unselectedButtonSprite,
-            selectedButtonSprite,
-            hoverButtonSprite,
-            _hoverFadeGroup);
-        _playedVisuals = InitializeOptionGroup(
-            _playedOptions,
-            _selectedPlayedFilter,
-            OnPlayedFilterSelected,
-            longUnselectedButtonSprite,
-            longSelectedButtonSprite,
-            longHoverButtonSprite,
-            _hoverFadeGroup,
-            2.2f);
-
-        _twoSaberModifierVisual = InitializeModifier(
-            _twoSaberModifierButton,
-            _twoSaberModifierIcon,
-            _twoSaberModifierTitle,
-            _twoSaberModifierDescription,
-            unselectedModifierSprite,
-            selectedModifierSprite,
-            hoverModifierSprite,
-            _hoverFadeGroup,
-            _twoSaberEnabled);
-        _secretModifierVisual = InitializeModifier(
-            _secretModifierButton,
-            _secretModifierIcon,
-            _secretModifierTitle,
-            _secretModifierDescription,
-            unselectedModifierSprite,
-            selectedModifierSprite,
-            hoverModifierSprite,
-            _hoverFadeGroup,
-            _secretEnabled);
+        _difficultyVisuals = InitializeOptionGroup(_difficultyOptions,
+            _selectedDifficulty, OnDifficultySelected, segmentSprites, _hoverFadeGroup);
+        _durationVisuals = InitializeOptionGroup(_durationOptions,
+            _selectedDuration, OnDurationSelected, segmentSprites, _hoverFadeGroup);
+        _playedVisuals = InitializeOptionGroup(_playedOptions,
+            _selectedPlayedFilter, OnPlayedFilterSelected,
+            LoadButtonStates("played_filter", true), _hoverFadeGroup);
+        _twoSaberModifierVisual = InitializeModifier(_twoSaberModifierButton,
+            _twoSaberModifierTitle, _twoSaberModifierDescription,
+            LoadButtonStates("two_saber_only", true), _hoverFadeGroup, _twoSaberEnabled);
+        _secretModifierVisual = InitializeModifier(_secretModifierButton,
+            _secretModifierTitle, _secretModifierDescription,
+            LoadButtonStates("secret_difficulty", true), _hoverFadeGroup, _secretEnabled);
 
         _modifierLayout = _modifierOptions.gameObject
             .AddComponent<AdaptiveModifierButtonLayout>();
-        _modifierLayout.Initialize(_modifierOptions, 0.65f, 12.65f);
+        _modifierLayout.Initialize(_modifierOptions, 0.65f, 12.5f);
+        _speechBackgroundGroup = _botSpeechBackground.gameObject.AddComponent<CanvasGroup>();
+        _speechTextGroup = _botSpeechText.gameObject.AddComponent<CanvasGroup>();
+        ApplyBotLayout(_botCollapseAmount);
         _visualsInitialized = true;
     }
 
@@ -377,6 +299,7 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
     {
         _botSpeechEnabled = !_botSpeechEnabled;
         _preferences.BotSpeechEnabled = _botSpeechEnabled;
+        _botVisual?.SetSelected(_botSpeechEnabled);
         if (_botSpeechEnabled)
         {
             if (_hasBotDialogueForCurrentVisit)
@@ -391,8 +314,30 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         else
         {
             _motion?.Kill("bot-speech-typing");
-            ApplyBotSpeechVisibility(false);
         }
+        AnimateBotLayout();
+    }
+
+    private void AnimateBotLayout()
+    {
+        _motion ??= MotionUtils.Motion.For(this);
+        _motion.Value("bot-layout", _botCollapseAmount, _botSpeechEnabled ? 0f : 1f,
+            ApplyBotLayout, new MotionSpec(BotLayoutDuration));
+    }
+
+    private void ApplyBotLayout(float collapseAmount)
+    {
+        _botCollapseAmount = collapseAmount;
+        // The whole controls move, including their raycast targets. The disabled
+        // avatar stays just left of Find so the user can turn speech back on.
+        ((RectTransform)_botButton.transform).anchoredPosition = new Vector2(
+            Mathf.Lerp(-47.3f, -63f, collapseAmount), 0.4f);
+        ((RectTransform)_findButton.transform).anchoredPosition = new Vector2(
+            0f, Mathf.Lerp(-57.4f, -46.8f, collapseAmount));
+        if (_speechBackgroundGroup is not null && _speechBackgroundGroup)
+            _speechBackgroundGroup.alpha = 1f - collapseAmount;
+        if (_speechTextGroup is not null && _speechTextGroup)
+            _speechTextGroup.alpha = 1f - collapseAmount;
     }
 
     [UIAction("findPressed")]
@@ -442,6 +387,8 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
             firstActivation && !_visualsInitialized,
             addedToHierarchy,
             screenSystemEnabling);
+        _motion?.Kill("bot-layout");
+        _botCollapseAmount = _preferences.BotSpeechEnabled ? 0f : 1f;
         LayoutMenu();
         SyncSelections();
         _botDialogueVisit = _botDialogueSessionState.RegisterSettingsVisit();
@@ -464,6 +411,7 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         bool screenSystemDisabling)
     {
         _motion?.Kill("bot-speech-typing");
+        _motion?.Kill("bot-layout");
         base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
     }
 
@@ -699,8 +647,10 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
             return;
         }
 
+        _botVisual?.SetSelected(_botSpeechEnabled);
         _botSpeechBackground.gameObject.SetActive(visible);
         _botSpeechText.gameObject.SetActive(visible);
+        ApplyBotLayout(_botCollapseAmount);
     }
 
     private void TintProviderArtwork()
@@ -731,7 +681,8 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
                      _secretModifierTitle,
                      _twoSaberModifierDescription,
                      _secretModifierDescription,
-                     _botSpeechText
+                     _botSpeechText,
+                     _findLabel
                  })
         {
             label.font = referenceFont;
@@ -784,8 +735,10 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         Image backgroundImage,
         Sprite backgroundSprite)
     {
+        backgroundImage.sprite = backgroundSprite;
         backgroundImage.raycastTarget = false;
         var backgroundRect = backgroundImage.rectTransform;
+        backgroundRect.SetAsFirstSibling();
         backgroundRect.anchorMin = Vector2.zero;
         backgroundRect.anchorMax = Vector2.one;
         backgroundRect.pivot = new Vector2(0.5f, 0.5f);
@@ -794,101 +747,94 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         backgroundRect.offsetMax = Vector2.zero;
         backgroundRect.localScale = Vector3.one;
 
-        var renderer = backgroundImage.gameObject
-            .AddComponent<NineSlicePanelRenderer>();
-        renderer.Initialize(
-            backgroundSprite,
-            backgroundImage,
-            Color.white,
-            removeExistingChildren: true,
-            sliceBordersUv: new Vector4(
-                22f / 974f,
-                20f / 110f,
-                22f / 974f,
-                20f / 110f),
-            cornerUiSize: new Vector2(2.1f, 2f));
-        backgroundImage.enabled = false;
+        backgroundImage.type = Image.Type.Simple;
+        backgroundImage.preserveAspect = false;
+        backgroundImage.color = Color.white;
+        backgroundImage.enabled = true;
     }
 
-    private static SelectionOptionButtonVisual[] InitializeOptionGroup(
+    private static BeatLeaderButtonVisual[] InitializeOptionGroup(
         RectTransform group,
         int selectedIndex,
         Action<int> selectionChanged,
-        Sprite unselectedSprite,
-        Sprite selectedSprite,
-        Sprite hoverSprite,
-        ButtonHoverFadeGroup hoverGroup,
-        float horizontalVisualBleed = 0f)
+        Sprite[] sprites,
+        ButtonHoverFadeGroup hoverGroup)
     {
         var buttons = group.GetComponentsInChildren<Button>(true)
             .OrderBy(button => button.transform.GetSiblingIndex())
             .ToArray();
-        var visuals = new SelectionOptionButtonVisual[buttons.Length];
+        var visuals = new BeatLeaderButtonVisual[buttons.Length];
+
         for (var index = 0; index < buttons.Length; index++)
         {
             var button = buttons[index];
             var label = button.GetComponentsInChildren<TMP_Text>(true)
                 .First(text => !string.IsNullOrWhiteSpace(text.text));
+            // Native button captions may live inside a separate Content rect.
+            // Attach to the same rect as the artwork before stretching them.
+            label.rectTransform.SetParent(button.transform, false);
+            DisableLayoutComponents(label.rectTransform);
+            IgnoreLayout(label.rectTransform);
             var referenceFont = GetReferenceFont();
-            if (referenceFont != null)
-            {
-                label.font = referenceFont;
-            }
-            var visual = button.gameObject
-                .AddComponent<SelectionOptionButtonVisual>();
-            visual.Initialize(
-                button,
-                label,
-                unselectedSprite,
-            selectedSprite,
-            hoverSprite,
-            hoverGroup,
-                index == selectedIndex,
-                horizontalVisualBleed);
-            if (referenceFont != null)
-            {
-                label.fontStyle = FontStyles.Italic;
-                label.fontSize = buttons.Length == 3 ? 3f : 2.8f;
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 2.35f;
-                label.fontSizeMax = label.fontSize;
-            }
+            if (referenceFont != null) label.font = referenceFont;
+            label.fontStyle = FontStyles.Italic;
+            label.fontWeight = FontWeight.Medium;
+            label.fontSize = label.text.Length >= 9 ? 2.6f : 2.8f;
+            label.color = Color.white;
+            label.enableAutoSizing = false;
+            label.enableWordWrapping = false;
+            label.alignment = TextAlignmentOptions.Center;
+            label.margin = Vector4.zero;
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            label.rectTransform.offsetMin = Vector2.zero;
+            label.rectTransform.offsetMax = Vector2.zero;
+            label.rectTransform.localScale = Vector3.one;
+            var visual = button.gameObject.AddComponent<BeatLeaderButtonVisual>();
+            visual.Initialize(button, sprites, hoverGroup, index == selectedIndex,
+                selectionLabel: label);
 
             var buttonIndex = index;
-            button.onClick.AddListener(() => selectionChanged(buttonIndex));
+            button.onClick.AddListener(
+                () => selectionChanged(buttonIndex));
             visuals[index] = visual;
         }
 
         return visuals;
     }
 
-    private static ModifierButtonVisual InitializeModifier(
+    private static BeatLeaderButtonVisual InitializeModifier(
         Button button,
-        Image icon,
         TMP_Text title,
         TMP_Text description,
-        Sprite unselectedSprite,
-        Sprite selectedSprite,
-        Sprite hoverSprite,
+        Sprite[] sprites,
         ButtonHoverFadeGroup hoverGroup,
         bool selected)
     {
-        var visual = button.gameObject.AddComponent<ModifierButtonVisual>();
-        visual.Initialize(
-            button,
-            icon,
-            title,
-            description,
-            unselectedSprite,
-            selectedSprite,
-            hoverSprite,
-            hoverGroup,
-            selected);
+        var visual = button.gameObject.AddComponent<BeatLeaderButtonVisual>();
+        visual.Initialize(button, sprites, hoverGroup, selected,
+            captions: new[] { title, description });
         return visual;
     }
 
+    private static Sprite[] LoadButtonStates(string folder, bool toggle = false, string? prefix = null)
+    {
+        var states = new[] { "default", "hover", "pressed" };
+        var sprites = new Sprite[6];
+        for (var index = 0; index < sprites.Length; index++)
+        {
+            var selection = toggle ? (index < 3 ? "off_" : "on_") : string.Empty;
+            var name = (prefix == null ? string.Empty : prefix + "_") +
+                       selection + states[index % 3];
+            sprites[index] = RankingSelectViewSupport.LoadSprite(
+                $"BeatLocator.Assets.ScoreSaber.{folder}.{name}.png");
+        }
+        return sprites;
+    }
+
     private static void ApplySelection(
-        SelectionOptionButtonVisual[] visuals,
+        BeatLeaderButtonVisual[] visuals,
         int selectedIndex)
     {
         for (var index = 0; index < visuals.Length; index++)
@@ -912,27 +858,27 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         ConfigureFixedRect(_menuRoot, new Vector2(112f, 136f),
             new Vector2(0f, 25.8f));
         ConfigureFixedRect(_headerRow, new Vector2(112f, 10f),
-            new Vector2(0f, 22.25f));
+            new Vector2(0f, 23.2f));
         ConfigureFixedRect(_scoreSaberProviderLogo.rectTransform,
-            new Vector2(6.7f, 6.7f), new Vector2(-38.5f, 0f));
+            new Vector2(6.2f, 6.2f), new Vector2(-38.5f, 0f));
         ConfigureFixedRect(_beatLocatorLogo.rectTransform,
-            new Vector2(60f, 7f), Vector2.zero);
-        ConfigureFixedRect(_difficultyRow, new Vector2(112f, 12.65f),
+            new Vector2(60f, 7.3f), Vector2.zero);
+        ConfigureFixedRect(_difficultyRow, new Vector2(112f, 12.5f),
             new Vector2(0f, 7.4f));
-        ConfigureFixedRect(_durationRow, new Vector2(112f, 12.65f),
-            new Vector2(0f, -6.15f));
-        ConfigureFixedRect(_playedRow, new Vector2(112f, 12.65f),
-            new Vector2(0f, -19.7f));
-        ConfigureFixedRect(_modifierOptions, new Vector2(112f, 12.65f),
-            new Vector2(0f, -33.25f));
+        ConfigureFixedRect(_durationRow, new Vector2(112f, 12.5f),
+            new Vector2(0f, -6f));
+        ConfigureFixedRect(_playedRow, new Vector2(112f, 12.5f),
+            new Vector2(0f, -19.4f));
+        ConfigureFixedRect(_modifierOptions, new Vector2(112f, 12.5f),
+            new Vector2(0f, -32.8f));
         ConfigureFixedRect(_botSpeechRow, new Vector2(112f, 12f),
-            new Vector2(0f, -46.475f));
+            new Vector2(0f, -45.55f));
         ConfigureFixedRect((RectTransform)_findButton.transform,
-            new Vector2(100f, 11.5f), new Vector2(6f, -59.125f));
+            new Vector2(112f, 11.15f), new Vector2(0f, -57.4f));
         ConfigureFixedRect((RectTransform)_gameplaySettingsButton.transform,
-            new Vector2(10f, 11.5f), new Vector2(-51f, -59.125f));
+            new Vector2(6.2f, 6.2f), new Vector2(-64.2f, 7.4f));
         ConfigureFixedRect((RectTransform)_exitButton.transform,
-            new Vector2(6.7f, 6.7f), new Vector2(63.5f, -14.35f));
+            new Vector2(6.2f, 6.2f), new Vector2(64.2f, -15.8f));
         ConfigureFixedRect(_exitArtwork.rectTransform,
             new Vector2(5.1f, 5.1f), Vector2.zero);
 
@@ -955,29 +901,38 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
             _twoSaberModifierButton,
             _twoSaberModifierIcon,
             _twoSaberModifierTitle,
-            _twoSaberModifierDescription,
-            new Vector2(8f, 8f));
+            _twoSaberModifierDescription);
         ConfigureModifierContent(
             _secretModifierButton,
             _secretModifierIcon,
             _secretModifierTitle,
-            _secretModifierDescription,
-            new Vector2(6.4f, 8f));
+            _secretModifierDescription);
+        _findLabel.rectTransform.SetParent(_findButton.transform, false);
+        ConfigureFixedRect(_findLabel.rectTransform,
+            new Vector2(96f, 10f), new Vector2(-1.5f, 0f));
+        _findLabel.fontStyle = FontStyles.Bold | FontStyles.Italic;
+        _findLabel.fontSize = 8f;
+        _findLabel.enableAutoSizing = true;
+        _findLabel.fontSizeMin = 6f;
+        _findLabel.fontSizeMax = 8f;
+        _findLabel.enableWordWrapping = false;
+        _findLabel.alignment = TextAlignmentOptions.Center;
         ConfigureBotContent();
         _modifierLayout?.Refresh();
+        ApplyBotLayout(_botCollapseAmount);
     }
 
     private void ConfigureBotContent()
     {
         DisableLayoutComponents(_botSpeechRow);
         ConfigureFixedRect((RectTransform)_botButton.transform,
-            new Vector2(11f, 11f), new Vector2(-46.7f, 0f));
+            new Vector2(9.4f, 9.86f), new Vector2(-47.3f, 0.4f));
         ConfigureFixedRect(_botArtwork.rectTransform,
             new Vector2(10.7f, 10f), Vector2.zero);
         ConfigureFixedRect(_botSpeechBackground.rectTransform,
-            new Vector2(93.3f, 11.45f), new Vector2(9.35f, 0f));
+            new Vector2(95.4f, 11f), new Vector2(8.3f, 0f));
         ConfigureFixedRect(_botSpeechText.rectTransform,
-            new Vector2(88f, 8.4f), new Vector2(10.5f, 0.1f));
+            new Vector2(89.5f, 8.4f), new Vector2(9.1f, 0.1f));
         _botSpeechText.enableAutoSizing = false;
         _botSpeechText.fontSize = BotSpeechLargeFontSize;
         _botSpeechText.enableWordWrapping = false;
@@ -985,7 +940,7 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         _botSpeechText.alignment = TextAlignmentOptions.MidlineLeft;
         _botSpeechText.margin = Vector4.zero;
         ConfigureFixedRect(_findArtwork.rectTransform,
-            new Vector2(100f, 11.5f), Vector2.zero);
+            new Vector2(112f, 11.15f), Vector2.zero);
     }
 
     private static void ConfigureRowContent(
@@ -1009,7 +964,7 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         var buttons = options.GetComponentsInChildren<Button>(true)
             .OrderBy(button => button.transform.GetSiblingIndex())
             .ToArray();
-        var spacing = buttons.Length == 3 ? 0f : 0.6f;
+        const float spacing = 0.6f;
         var buttonWidth =
             (73.4f - spacing * (buttons.Length - 1)) / buttons.Length;
         var firstCenter = -73.4f * 0.5f + buttonWidth * 0.5f;
@@ -1028,31 +983,42 @@ public sealed class ScoreSaberSelect : BSMLAutomaticViewController
         Button button,
         Image icon,
         TMP_Text title,
-        TMP_Text description,
-        Vector2 iconSize)
+        TMP_Text description)
     {
         var buttonRect = (RectTransform)button.transform;
         DisableLayoutComponents(buttonRect);
-        ConfigureLeftAnchoredRect(icon.rectTransform, iconSize,
-            new Vector2(8.4f, 0f));
-        ConfigureStretchedTextRect(title.rectTransform,
-            15f, 1f, 1.1f, 3.1f);
-        ConfigureStretchedTextRect(description.rectTransform,
-            15f, 1f, -3f, 4.5f);
-    }
-
-    private static void ConfigureLeftAnchoredRect(
-        RectTransform rectTransform,
-        Vector2 size,
-        Vector2 position)
-    {
-        IgnoreLayout(rectTransform);
-        rectTransform.anchorMin = new Vector2(0f, 0.5f);
-        rectTransform.anchorMax = new Vector2(0f, 0.5f);
-        rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        rectTransform.sizeDelta = size;
-        rectTransform.anchoredPosition = position;
-        rectTransform.localScale = Vector3.one;
+        icon.enabled = false;
+        icon.raycastTarget = false;
+        title.rectTransform.SetParent(buttonRect, false);
+        description.rectTransform.SetParent(buttonRect, false);
+        ConfigureStretchedTextRect(
+            title.rectTransform,
+            18.6f,
+            0.75f,
+            2.1f,
+            3.5f);
+        ConfigureStretchedTextRect(
+            description.rectTransform,
+            18.6f,
+            0.55f,
+            -2f,
+            4.5f);
+        title.fontStyle = FontStyles.Bold;
+        title.fontWeight = FontWeight.Bold;
+        title.fontSize = 3.1f;
+        title.enableAutoSizing = true;
+        title.fontSizeMin = 2.7f;
+        title.fontSizeMax = 3.1f;
+        title.enableWordWrapping = false;
+        description.fontStyle = FontStyles.Normal;
+        description.fontWeight = FontWeight.Regular;
+        description.fontSize = 2.45f;
+        description.enableAutoSizing = true;
+        description.fontSizeMin = 2.15f;
+        description.fontSizeMax = 2.45f;
+        description.enableWordWrapping = true;
+        description.lineSpacing = 0f;
+        description.margin = Vector4.zero;
     }
 
     private static void ConfigureStretchedTextRect(
