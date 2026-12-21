@@ -42,7 +42,7 @@ internal static class RecommendationEngine
 
     internal delegate float DifficultyScorer(
         RecommendationMap map,
-        RecommendationDifficulty difficulty,
+        RatedDifficulty difficulty,
         float expectedStars,
         PluginConfig config);
 
@@ -317,7 +317,7 @@ internal static class RecommendationEngine
 
     // Catalogue loader arguments are lower/upper effective-star bounds. Sample only
     // challenging maps and keep account skill unchanged when the catalogue saturates.
-    private static async Task<MapSearchResult> FindCatalogueChallengeAsync(RankingProvider provider,
+    private static async Task<MapSearchResult> FindCatalogueChallengeAsync(RankingProvider provider, // TODO REWRITE THIS ASAP
         float desired, PluginConfig config, MapLoader catalogue, DifficultyScorer scorer,
         CandidateFilter? filter, string filterDescription, CancellationToken token)
     {
@@ -335,10 +335,12 @@ internal static class RecommendationEngine
             if (sample.Maps == null) return MapSearchResult.Failure(
                 "The ranking provider could not load challenge candidates. Check your connection and sign-in.");
             foreach (var candidate in EvaluateMapDifficulties(ExcludeSessionHistory(sample.Maps), desired, config,
-                (map, difficulty, _, settings) => scorer(map, difficulty,
-                    difficulty.EvaluationStars ?? difficulty.Stars ?? desired, settings)))
+                         (map, difficulty, _, settings) => 
+                             scorer(map, difficulty, difficulty.Stars ?? desired, settings)))
             {
-                var stars = candidate.Difficulty.EvaluationStars ?? candidate.Difficulty.Stars ?? 0;
+                if (candidate.Difficulty is not RatedDifficulty diff)
+                    continue;
+                var stars = diff.Stars ?? 0;
                 var key = candidate.Map.Hash + ":" + candidate.Difficulty.ModeName + ":" + candidate.Difficulty.DifficultyName;
                 if (stars >= floor && IsValidWeight(candidate.Score) && seen.Add(key)) candidates.Add(candidate);
             }
@@ -346,7 +348,7 @@ internal static class RecommendationEngine
         }
         if (candidates.Count == 0) return MapSearchResult.Failure(
             $"No suitable challenge was found in the sampled ranked catalogue. Try changing the {filterDescription}.");
-        float Stars(EvaluatedDifficulty c) => c.Difficulty.EvaluationStars ?? c.Difficulty.Stars ?? 0;
+        float Stars(EvaluatedDifficulty c) => ((RatedDifficulty) c.Difficulty).Stars ?? 0;
         candidates = candidates.OrderBy(Stars).ToList();
         var ceiling = Stars(candidates[candidates.Count - 1]);
         var target = desired;
@@ -386,57 +388,84 @@ internal static class RecommendationEngine
         }
     }
 
-    internal static float GetProfileSuitability(RankingProvider provider, RecommendationDifficulty difficulty, float target)
+    internal static float GetProfileSuitability(RankingProvider provider, BeatLeaderRatedDifficulty difficulty, float target)
     {
         lock (ProfileSync)
             return PlayerProfiles.TryGetValue(provider, out var profile) ? profile.Suitability(difficulty, target) : 1f;
     }
-
-    internal static bool RecordLocalResult(RankingProvider provider, long runId, EvaluatedDifficulty selection,
-        float accuracy, string modifiers, bool failed, DateTimeOffset now)
+    
+    internal static bool RecordLocalResult( // TODO: Move allat to a diff file
+        RankingProvider provider,
+        long runId,
+        EvaluatedDifficulty selection,
+        float accuracy,
+        string modifiers,
+        DateTimeOffset now)
     {
-        if (failed) return false;
-        var d = selection.Difficulty;
-        var score = new PlayerScoreEntry
-        {
-            Id = -runId, Accuracy = accuracy, Modifiers = modifiers, Failed = failed, Local = true,
-            Timepost = checked((int)now.ToUnixTimeSeconds()),
-            Leaderboard = new ScoreLeaderboard
-            {
-                Song = new ScoreSong { Hash = selection.Map.Hash },
-                Difficulty = new ScoreDifficulty
-                {
-                    Stars = d.Stars, AccRating = d.AccRating, PassRating = d.PassRating,
-                    TechRating = d.TechRating, ModifiersRating = d.ModifiersRating,
-                    DifficultyName = d.DifficultyName, ModeName = d.ModeName, MaxScore = d.MaxScore
-                }
-            }
-        };
-        if (!PlayerSkillEstimator.TryNormalize(score, out _))
-        {
-            Plugin.Log.Info($"[Skill] {provider.GetDisplayName()} run {runId} excluded: unsupported modifiers/ratings ({modifiers}).");
+        if (selection.Difficulty is not RatedDifficulty difficulty)
             return false;
-        }
+
+        var score = PlayerScoreEntry.CreateLocal(
+            runId, selection.Map.Hash, difficulty,
+            accuracy, modifiers, now);
+
+        if (!PlayerSkillEstimator.TryNormalize(score, out _))
+            return false;
+
         lock (ProfileSync)
         {
-            if (!LocalScores.TryGetValue(provider, out var local)) LocalScores[provider] = local = new();
-            if (local.Any(s => s.Id == score.Id)) return false;
-            local.Add(score);
-            if (local.Count > 32) local.RemoveAt(0);
-            if (PlayerProfiles.TryGetValue(provider, out var previous) && ProfileScores.TryGetValue(provider, out var remote))
-            {
-                var updated = EstimateHistory(provider, remote, now);
-                PlayerProfiles[provider] = updated;
-                Plugin.Log.Info($"[Skill] {provider.GetDisplayName()} run {runId}: " +
-                    $"{(failed ? "failed" : "cleared")}, accuracy={accuracy:P2}, " +
-                    $"center={previous.Center:0.00} -> {updated.Center:0.00}; result added to history before PP upload.");
-            }
-            return true;
+            if (!TryAddLocalScore(provider, score))
+                return false;
+
+            UpdatePlayerProfile(provider, now);
         }
+
+        return true;
+    }
+    
+    private const int MaxLocalScores = 32;
+
+    private static bool TryAddLocalScore(
+        RankingProvider provider,
+        PlayerScoreEntry score)
+    {
+        if (!LocalScores.TryGetValue(provider, out var history))
+        {
+            history = new List<PlayerScoreEntry>();
+            LocalScores[provider] = history;
+        }
+
+        if (history.Any(entry => entry.Id == score.Id))
+            return false;
+
+        history.Add(score);
+
+        if (history.Count > MaxLocalScores)
+            history.RemoveAt(0);
+
+        return true;
+    }
+    
+    private static void UpdatePlayerProfile(
+        RankingProvider provider,
+        DateTimeOffset now)
+    {
+        if (!ProfileScores.TryGetValue(provider, out var scores))
+            return;
+
+        if (!PlayerProfiles.TryGetValue(provider, out var previous))
+            return;
+
+        var updated = EstimateHistory(provider, scores, now);
+        PlayerProfiles[provider] = updated;
+
+        Plugin.Log.Info(
+            $"[Skill] {provider.GetDisplayName()}: " +
+            $"{previous.Center:0.00} -> {updated.Center:0.00}");
     }
 
     internal static float CalculateDifficultyPoints(
-        RecommendationDifficulty difficulty,
+        RatedDifficulty difficulty,
         float expectedStars)
     {
         if (difficulty.Stars == null) return 0f;
@@ -546,7 +575,7 @@ internal static class RecommendationEngine
         {
             if (map.Difficulties == null) continue;
 
-            foreach (var difficulty in map.Difficulties)
+            foreach (var difficulty in map.Difficulties.OfType<RatedDifficulty>())
             {
                 evaluatedDifficulties.Add(new EvaluatedDifficulty(
                     map,
@@ -562,7 +591,7 @@ internal static class RecommendationEngine
     {
         var available = candidates.Where(candidate => !IsInSessionHistory(candidate.Map)).ToList();
         var selected = SelectRandomDifficulty(available);
-        if (selected == null)
+        if (selected == null || selected.Difficulty is not BeatSaverDifficulty selectedDifficulty)
         {
             return MapSearchResult.Failure(
                 "No BeatSaver difficulty matched your NPS, NJS, style, duration, and quality settings. " +
@@ -571,8 +600,8 @@ internal static class RecommendationEngine
         AddToSessionHistory(selected.Map);
         Plugin.Log.Info($"Selected BeatSaver map {selected.Map.Id}: " +
                         $"{selected.Difficulty.ModeName}/{selected.Difficulty.DifficultyName}, " +
-                        $"NPS={selected.Difficulty.Nps:0.00}, NJS={selected.Difficulty.Njs:0.0}, " +
-                        $"styleEvidence={selected.Difficulty.StyleEvidence}.");
+                        $"NPS={selectedDifficulty.Nps:0.00}, NJS={selectedDifficulty.Njs:0.0}, " +
+                        $"styleEvidence={selectedDifficulty.StyleEvidence}.");
         return MapSearchResult.Success(selected);
     }
 
@@ -700,12 +729,18 @@ internal static class RecommendationEngine
     {
         var map = selectedDifficulty.Map;
         var difficulty = selectedDifficulty.Difficulty;
+        var details = difficulty switch
+        {
+            BeatLeaderRatedDifficulty bl => $"{bl.Stars:0.00} stars {bl.EvaluationSpeed}",
+            RatedDifficulty rated => $"{rated.Stars:0.00} stars",
+            BeatSaverDifficulty bs => $"{bs.Nps:0.00} NPS, {bs.Njs:0.#} NJS",
+            _ => "unknown difficulty"
+        };
         Plugin.Log.Info(
             $"Selected difficulty: {map.Name ?? "<unnamed map>"} - " +
             $"{difficulty.DifficultyName ?? "<unnamed difficulty>"} " +
             $"({difficulty.ModeName ?? "<unknown mode>"}), " +
-            $"{difficulty.EvaluationStars ?? difficulty.Stars:0.00} stars {difficulty.EvaluationSpeed}, " +
-            $"score: {selectedDifficulty.Score:0.000}.");
+            $"{details}, score: {selectedDifficulty.Score:0.000}.");
     }
 
     private static bool IsValidWeight(float score)

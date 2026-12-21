@@ -442,9 +442,10 @@ internal static class SSWebUtil
             Leaderboard = new ScoreLeaderboard
             {
                 Song = new ScoreSong { Hash = entry.Leaderboard?.Map?.Hash },
-                Difficulty = new ScoreDifficulty
+                Difficulty = new ScoreSaberRatedDifficulty(
+                    entry.Leaderboard?.Difficulty?.Difficulty ?? 0, entry.Leaderboard?.Realm?.Id)
                 {
-                    Stars = stars.Value,
+                    RawStars = stars.Value,
                     DifficultyName = GetDifficultyName(entry.Leaderboard?.Difficulty?.Difficulty ?? 0, null),
                     ModeName = entry.Leaderboard?.Difficulty?.GameMode
                 }
@@ -775,13 +776,11 @@ internal static class SSWebUtil
             foreach (var leaderboard in group)
             {
                 var difficulty = leaderboard.Difficulty!;
-                map.Difficulties.Add(new RecommendationDifficulty
+                map.Difficulties.Add(new ScoreSaberRatedDifficulty(difficulty.Difficulty, leaderboard.Realm!.Id)
                 {
                     DifficultyName = GetDifficultyName(difficulty.Difficulty, difficulty.RawDifficulty),
                     ModeName = difficulty.GameMode,
-                    Stars = leaderboard.Realm!.Stars,
-                    ProviderDifficultyId = difficulty.Difficulty,
-                    RealmId = leaderboard.Realm.Id
+                    RawStars = leaderboard.Realm.Stars
                 });
             }
 
@@ -817,26 +816,26 @@ internal static class SSWebUtil
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(UserId))
-        {
             throw new InvalidOperationException("ScoreSaber player ID is unavailable.");
-        }
+
+        if (candidate.Difficulty is not ScoreSaberRatedDifficulty ssDifficulty)
+            throw new InvalidOperationException("Expected a ScoreSaber difficulty for the score check.");
 
         var hash = candidate.Map.Hash;
-        var mode = candidate.Difficulty.ModeName;
-        var difficulty = candidate.Difficulty.ProviderDifficultyId;
-        var realmId = candidate.Difficulty.RealmId;
-        if (string.IsNullOrWhiteSpace(hash) || string.IsNullOrWhiteSpace(mode) ||
-            !difficulty.HasValue)
+        var mode = ssDifficulty.ModeName;
+        var difficulty = ssDifficulty.DifficultyId;
+        var realmId = ssDifficulty.RealmId;
+        if (string.IsNullOrWhiteSpace(hash) || string.IsNullOrWhiteSpace(mode))
         {
             throw new InvalidOperationException(
-                "The ScoreSaber candidate does not contain a hash, mode, or difficulty ID.");
+                "The ScoreSaber candidate does not contain a hash or mode.");
         }
 
         var cacheKey = CreateScoreStatusKey(
             UserId!,
             hash!,
             mode!,
-            difficulty.Value,
+            difficulty,
             realmId);
         lock (ScoreStatusCacheLock)
         {
@@ -870,7 +869,7 @@ internal static class SSWebUtil
                 var uri = ScoreSaberApiBaseUrl +
                           $"/players/{Uri.EscapeDataString(UserId!)}/scores/hash/" +
                           $"{Uri.EscapeDataString(hash!)}/{Uri.EscapeDataString(mode!)}/" +
-                          difficulty.Value.ToString(CultureInfo.InvariantCulture) +
+                          difficulty.ToString(CultureInfo.InvariantCulture) +
                           (realmId.HasValue
                               ? $"?realmId={realmId.Value.ToString(CultureInfo.InvariantCulture)}"
                               : string.Empty);
@@ -952,11 +951,14 @@ internal static class SSWebUtil
         int checkNumber,
         string result)
     {
+        if (candidate.Difficulty is not ScoreSaberRatedDifficulty ssDifficulty)
+            return;
+
         Plugin.Log.Debug(
             $"ScoreSaber New check {checkNumber}/{MaximumNewScoreChecks}: " +
             $"{candidate.Map.Hash ?? "<no hash>"} " +
-            $"{candidate.Difficulty.ModeName ?? "<no mode>"}/" +
-            $"{candidate.Difficulty.ProviderDifficultyId?.ToString(CultureInfo.InvariantCulture) ?? "?"} " +
+            $"{ssDifficulty.ModeName ?? "<no mode>"}/" +
+            $"{ssDifficulty.DifficultyId.ToString(CultureInfo.InvariantCulture)} " +
             $"=> {result}.");
     }
 

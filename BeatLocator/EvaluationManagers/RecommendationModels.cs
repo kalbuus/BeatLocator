@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 
 namespace BeatLocator.EvaluationManagers;
 
@@ -24,6 +26,29 @@ internal sealed class PlayerScoreEntry
 
     [JsonProperty("leaderboard")]
     public ScoreLeaderboard? Leaderboard { get; set; }
+    
+    internal static PlayerScoreEntry CreateLocal(
+        long runId,
+        string? hash,
+        RatedDifficulty difficulty,
+        float accuracy,
+        string modifiers,
+        DateTimeOffset now)
+    {
+        return new PlayerScoreEntry
+        {
+            Id = -runId,
+            Accuracy = accuracy,
+            Modifiers = modifiers,
+            Local = true,
+            Timepost = checked((int)now.ToUnixTimeSeconds()),
+            Leaderboard = new ScoreLeaderboard
+            {
+                Song = new ScoreSong { Hash = hash },
+                Difficulty = difficulty
+            }
+        };
+    }
 }
 
 internal sealed class ScoreLeaderboard
@@ -33,7 +58,7 @@ internal sealed class ScoreLeaderboard
     [JsonProperty("song")]
     public ScoreSong? Song { get; set; }
     [JsonProperty("difficulty")]
-    public ScoreDifficulty? Difficulty { get; set; }
+    public RatedDifficulty? Difficulty { get; set; }
 }
 
 internal sealed class ScoreSong
@@ -41,8 +66,6 @@ internal sealed class ScoreSong
     [JsonProperty("hash")]
     public string? Hash { get; set; }
 }
-
-internal sealed class ScoreDifficulty : RecommendationDifficulty { }
 
 internal sealed class RecommendationMap
 {
@@ -75,54 +98,106 @@ internal sealed class RecommendationMap
 
     [JsonProperty("duration")]
     public int? Duration { get; set; }
-
+    
     [JsonProperty("difficulties")]
     public List<RecommendationDifficulty>? Difficulties { get; set; }
 }
 
-// TODO: split RecommendationDifficulty into BeatSaver and Bl+SS classes
-
-internal class RecommendationDifficulty
+internal abstract class RecommendationDifficulty
 {
-    [JsonIgnore]
-    internal string? StyleEvidence { get; set; }
-
-    [JsonIgnore]
-    public float? Nps { get; set; }
-
-    [JsonIgnore]
-    public float? Njs { get; set; }
-
-    [JsonProperty("status")]
-    public int? BeatLeaderStatus { get; set; }
-    [JsonIgnore]
-    internal float? EvaluationStars { get; set; }
-    [JsonIgnore]
-    internal string EvaluationSpeed { get; set; } = string.Empty;
-    [JsonProperty("accRating")]
-    public float? AccRating { get; set; }
-    [JsonProperty("maxScore")]
-    public int MaxScore { get; set; }
-    [JsonProperty("modifiersRating")]
-    public Dictionary<string, float>? ModifiersRating { get; set; }
     [JsonProperty("difficultyName")]
     public string? DifficultyName { get; set; }
-
     [JsonProperty("modeName")]
     public string? ModeName { get; set; }
+    
+    [JsonProperty("maxScore")]
+    public int? MaxScore { get; set; }
+}
 
+internal sealed class BeatSaverDifficulty(float nps, float njs, string styleEvidence) : RecommendationDifficulty
+{
+    [JsonIgnore]
+    public float Nps { get; } = nps;
+    [JsonIgnore]
+    public float Njs { get; } = njs;
+    [JsonIgnore]
+    internal string StyleEvidence { get; } = styleEvidence;
+}
+
+internal abstract class RatedDifficulty : RecommendationDifficulty
+{
     [JsonProperty("stars")]
-    public float? Stars { get; set; }
+    public float? RawStars { get; set; }
+    
+    [JsonIgnore]
+    internal virtual float? Stars => RawStars;
+}
+
+internal sealed class BeatLeaderRatedDifficulty : RatedDifficulty
+{
+    [JsonProperty("status")]
+    public int? Status { get; set; }
+    
+    [JsonProperty("accRating")]
+    public float? RawAccRating { get; set; }
 
     [JsonProperty("passRating")]
-    public float? PassRating { get; set; }
+    public float? RawPassRating { get; set; }
 
     [JsonProperty("techRating")]
-    public float? TechRating { get; set; }
+    public float? RawTechRating { get; set; }
+    
+    private float? GetRating(string name, float? rawRating)
+    {
+        if (string.IsNullOrEmpty(EvaluationSpeed))
+            return rawRating;
+
+        var key = $"{EvaluationSpeed.ToLowerInvariant()}{name}";
+
+        if (ModifiersRating == null ||
+            !ModifiersRating.TryGetValue(key, out var rating))
+            return null;
+
+        return rating > 0 && !float.IsInfinity(rating)
+            ? rating
+            : null;
+    }
+    
+    [JsonIgnore]
+    internal override float? Stars => GetRating("Stars", RawStars);
 
     [JsonIgnore]
-    public int? ProviderDifficultyId { get; set; }
+    internal float? AccRating => GetRating("AccRating", RawAccRating);
 
     [JsonIgnore]
-    public int? RealmId { get; set; }
+    internal float? PassRating => GetRating("PassRating", RawPassRating);
+
+    [JsonIgnore]
+    internal float? TechRating => GetRating("TechRating", RawTechRating);
+    
+    [JsonProperty("modifiersRating")]
+    public Dictionary<string, float>? ModifiersRating { get; set; }
+    
+    [JsonIgnore]
+    internal string EvaluationSpeed { get; set; } = string.Empty;
+}
+
+internal sealed class BeatLeaderDifficultyConverter
+    : CustomCreationConverter<RecommendationDifficulty>
+{
+    public override RecommendationDifficulty Create(Type objectType)
+        => new BeatLeaderRatedDifficulty();
+
+    public override bool CanConvert(Type objectType)
+        => objectType == typeof(RecommendationDifficulty)
+           || objectType == typeof(RatedDifficulty);
+}
+
+internal sealed class ScoreSaberRatedDifficulty(int difficultyId, int? realmId = null) : RatedDifficulty
+{
+    [JsonIgnore]
+    public int DifficultyId { get; } = difficultyId;
+
+    [JsonIgnore]
+    public int? RealmId { get; } = realmId;
 }

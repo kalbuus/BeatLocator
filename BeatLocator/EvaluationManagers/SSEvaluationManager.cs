@@ -91,7 +91,7 @@ internal static class SSEvaluationManager
 
     private static float CalculateDifficultyScore(
         RecommendationMap map,
-        RecommendationDifficulty difficulty,
+        RatedDifficulty difficulty,
         float expectedStars,
         PluginConfig _)
     {

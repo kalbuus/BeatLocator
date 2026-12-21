@@ -75,7 +75,7 @@ internal static class PlayerSkillEstimator
             return Bound(target);
         }
 
-        internal float Suitability(RecommendationDifficulty difficulty, float target)
+        internal float Suitability(BeatLeaderRatedDifficulty difficulty, float target)
         {
             var scale = Math.Max(0.5f, target / Center);
             var result = 1f;
@@ -100,28 +100,42 @@ internal static class PlayerSkillEstimator
     internal static bool TryNormalize(PlayerScoreEntry score, out Sample sample, double weight = 1)
     {
         sample = default;
+
         if (score.Failed) return false;
-        var d = score.Leaderboard?.Difficulty;
-        if (d == null || !Valid(d.Stars) || d.Stars <= 0 ||
-            !Finite(score.Accuracy) || (!score.Failed && (score.Accuracy <= 0 || score.Accuracy > 1))) return false;
-        var mods = (score.Modifiers ?? string.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+
+        if (score.Leaderboard?.Difficulty is not { } difficulty)
+            return false;
+
+        if (!Valid(difficulty.RawStars)) return false;
+
+        if (score.Accuracy is not (> 0 and <= 1))
+            return false;
+        var mods = (score.Modifiers ?? string.Empty).Split([','], StringSplitOptions.RemoveEmptyEntries)
             .Select(m => m.Trim().ToUpperInvariant()).ToArray();
         // Cosmetic/energy restrictions leave accuracy and map geometry comparable.
         // Geometry-changing and unknown mods are explicitly excluded, not approximated by a PP multiplier.
-        if (mods.Any(m => m != "FS" && m != "SF" && m != "SS" && m != "DA" &&
-                          m != "GN" && m != "IF" && m != "BE" && m != "SA")) return false;
-        var speeds = mods.Where(m => m == "FS" || m == "SF" || m == "SS").ToArray();
+        if (mods.Any(m => m is not ("FS" or "SF" or "SS" or "DA"
+                or "GN" or "IF" or "BE" or "SA")))
+            return false;
+
+        var speeds = mods.Where(m => m is "FS" or "SF" or "SS").ToArray();
         if (speeds.Length > 1) return false;
-        var stars = d.Stars!.Value;
-        var acc = d.AccRating; var pass = d.PassRating; var tech = d.TechRating;
-        if (speeds.Length == 1)
+        
+        var bl = difficulty as BeatLeaderRatedDifficulty;
+        
+        var speed = speeds.FirstOrDefault() ?? string.Empty;
+        var stars = difficulty.RawStars!.Value;
+        var acc = bl?.RawAccRating;
+        var pass = bl?.RawPassRating;
+        var tech = bl?.RawTechRating;
+        if (!string.IsNullOrEmpty(speed))
         {
-            var prefix = speeds[0].ToLowerInvariant();
-            if (!TryRating(d.ModifiersRating, prefix + "Stars", out var speedStars)) return false;
+            var prefix = speed.ToLowerInvariant();
+            if (!TryRating(bl?.ModifiersRating, prefix + "Stars", out var speedStars)) return false;
             stars = speedStars;
-            acc = Rating(d.ModifiersRating, prefix + "AccRating");
-            pass = Rating(d.ModifiersRating, prefix + "PassRating");
-            tech = Rating(d.ModifiersRating, prefix + "TechRating");
+            acc = Rating(bl?.ModifiersRating, prefix + "AccRating");
+            pass = Rating(bl?.ModifiersRating, prefix + "PassRating");
+            tech = Rating(bl?.ModifiersRating, prefix + "TechRating");
         }
         sample = new Sample(score, stars, acc, pass, tech, weight);
         return true;
@@ -189,23 +203,6 @@ internal static class PlayerSkillEstimator
         if (!TryNormalize(score, out _)) return previous;
         // A local clear is ordinary history evidence, never a separate per-play delta.
         return Estimate(previous.Evidence.Concat(new[] { score }), previous.EstimatedAt);
-    }
-    internal static bool TryEvaluationDifficulty(RecommendationDifficulty difficulty, string speed,
-        out RecommendationDifficulty effective)
-    {
-        effective = difficulty;
-        if (speed.Length == 0) return Valid(difficulty.Stars);
-        var score = new PlayerScoreEntry
-        {
-            Accuracy = 0.94f, Modifiers = speed,
-            Leaderboard = new ScoreLeaderboard { Difficulty = new ScoreDifficulty
-                { Stars = difficulty.Stars, AccRating = difficulty.AccRating, PassRating = difficulty.PassRating,
-                  TechRating = difficulty.TechRating, ModifiersRating = difficulty.ModifiersRating } }
-        };
-        if (!TryNormalize(score, out var sample)) return false;
-        effective = new RecommendationDifficulty
-            { Stars = sample.Stars, AccRating = sample.Acc, PassRating = sample.Pass, TechRating = sample.Tech };
-        return true;
     }
 
     internal static float Capability(Sample sample, double slope, double referenceAccuracy = ComfortableAccuracy)

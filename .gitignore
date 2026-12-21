@@ -6,6 +6,7 @@
 [Oo]bj/
 /artifacts/
 /TestResults/
+# TODO: Rewrite the tests for the new difficulty models, then track tests/ on GitHub.
 /tests/
 /BenchmarkDotNet.Artifacts/
 *.log

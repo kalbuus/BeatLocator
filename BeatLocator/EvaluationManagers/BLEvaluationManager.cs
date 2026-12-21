@@ -49,11 +49,10 @@ internal static class BLEvaluationManager
                     durationFilter,
                     count,
                     token, speed),
-            scoreDifficulty: (map, difficulty, expectedStars, _) =>
-                CalculateDifficultyScore(
-                    difficulty,
-                    mapBalance,
-                    expectedStars),
+            scoreDifficulty: (_, difficulty, expectedStars, _) =>
+                difficulty is BeatLeaderRatedDifficulty bl
+                    ? CalculateDifficultyScore(bl, mapBalance, expectedStars)
+                    : 0f,
             filterCandidateAsync: null,
             samplesPerStarBuffer: 2,
             cancellationToken,
@@ -63,29 +62,34 @@ internal static class BLEvaluationManager
     }
 
     private static float CalculateDifficultyScore(
-        RecommendationDifficulty difficulty,
-        int mapBalance,
+        BeatLeaderRatedDifficulty difficulty,
+        int mapBalance, // TODO: change for an enum
         float expectedStars)
     {
-        if (!BeatLeaderCandidateRules.IsRanked(difficulty)) return 0f;
-        if (!PlayerSkillEstimator.TryEvaluationDifficulty(difficulty, difficulty.EvaluationSpeed, out var effective)) return 0f;
-        difficulty = effective;
-        var difficultyPoints = RecommendationEngine.CalculateDifficultyPoints(
-            difficulty,
-            expectedStars);
-        if (difficulty.PassRating == null || difficulty.TechRating == null)
-        {
+        if (!BeatLeaderCandidateRules.IsRanked(difficulty))
             return 0f;
-        }
 
-        var style =
-            (difficulty.TechRating.Value - difficulty.PassRating.Value) /
-            (difficulty.TechRating.Value + difficulty.PassRating.Value);
+        if (difficulty is not
+            {
+                PassRating: { } pass,
+                TechRating: { } tech
+            })
+            return 0f;
+
+        if (tech + pass <= 0f) return 0f;
+
+        var style = (tech - pass) / (tech + pass);
         var stylePoints = CalculateStylePoints(style, mapBalance);
+
         if (stylePoints == 0f) return 0f;
 
-        return (0.6f * stylePoints + 0.4f * difficultyPoints) *
-            RecommendationEngine.GetProfileSuitability(RankingProvider.BeatLeader, difficulty, expectedStars);
+        var difficultyPoints = RecommendationEngine.CalculateDifficultyPoints(
+            difficulty, expectedStars);
+
+        var suitability = RecommendationEngine.GetProfileSuitability(
+            RankingProvider.BeatLeader, difficulty, expectedStars);
+
+        return (0.6f * stylePoints + 0.4f * difficultyPoints) * suitability;
     }
 
     private static float CalculateStylePoints(float style, int mapBalance)

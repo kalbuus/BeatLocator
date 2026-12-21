@@ -126,7 +126,8 @@ internal static class BLWebUtil
                 return null;
             }
 
-            var result = JsonConvert.DeserializeObject<ScoresResponse>(responseBody);
+            var result = JsonConvert.DeserializeObject<ScoresResponse>(
+                responseBody, new BeatLeaderDifficultyConverter());
 
             if (result?.Data != null)
             {
@@ -222,16 +223,16 @@ internal static class BLWebUtil
             {
                 if (map.Difficulties == null) continue;
 
-                map.Difficulties.RemoveAll(difficulty =>
+                map.Difficulties.RemoveAll(d =>
                 {
-                    if (!BeatLeaderCandidateRules.IsRanked(difficulty) ||
-                        !BeatLeaderCandidateRules.MatchesMode(difficulty, onlyTwoSaber) ||
-                        !PlayerSkillEstimator.TryEvaluationDifficulty(difficulty, speed, out var effective) ||
-                        effective.Stars < minStars || effective.Stars > maxStars ||
-                        effective.Stars <= 0) return true;
-                    difficulty.EvaluationStars = effective.Stars;
+                    if (d is not BeatLeaderRatedDifficulty difficulty) return true;
+                    
                     difficulty.EvaluationSpeed = speed;
-                    return false;
+
+                    return !BeatLeaderCandidateRules.IsRanked(difficulty) ||
+                            !BeatLeaderCandidateRules.MatchesMode(difficulty, onlyTwoSaber) ||
+                            difficulty.Stars < minStars || 
+                            difficulty.Stars > maxStars;
                 });
             }
 
@@ -269,7 +270,8 @@ internal static class BLWebUtil
                 uri,
                 cancellationToken)
             .ConfigureAwait(false);
-        return JsonConvert.DeserializeObject<MapsResponse>(responseBody)
+        return JsonConvert.DeserializeObject<MapsResponse>(
+                   responseBody, new BeatLeaderDifficultyConverter())
                ?? new MapsResponse();
     }
 

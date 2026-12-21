@@ -181,9 +181,9 @@ internal sealed class RouletteLevelCompletionTracker : IInitializable, IDisposab
         try
         {
             if (!LocalSkillObservation.TryRead(transition, results, session.Provider, session.Selection.Difficulty,
-                    out var accuracy, out var speed, out var failed)) return;
+                    out var accuracy, out var speed)) return;
             RecommendationEngine.RecordLocalResult(session.Provider, session.RunId, session.Selection,
-                accuracy, speed, failed, DateTimeOffset.UtcNow);
+                accuracy, speed, DateTimeOffset.UtcNow);
         }
         catch (Exception exception)
         {

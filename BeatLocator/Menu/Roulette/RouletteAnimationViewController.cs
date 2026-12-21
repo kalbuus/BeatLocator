@@ -198,7 +198,7 @@ public sealed class RouletteAnimationViewController : BSMLAutomaticViewControlle
             $"Song by {ValueOrFallback(selectedDifficulty.Map.Author, "unknown artist")}";
         SongMapperText =
             $"Mapped by {ValueOrFallback(selectedDifficulty.Map.Mapper, "unknown mapper")}";
-        SongDifficultyText = FormatDifficulty(selectedDifficulty);
+        SongDifficultyText = _secretDifficulty ? string.Empty : FormatDifficulty(selectedDifficulty);
         var mapInstalled = _flowCoordinator.IsMapInstalled(selectedDifficulty);
         PrimaryButtonText = "PLAY";
         _primaryButtonState = mapInstalled
@@ -1636,18 +1636,13 @@ public sealed class RouletteAnimationViewController : BSMLAutomaticViewControlle
             difficultyLabel += $" ({mode})";
         }
 
-        if (selectedDifficulty.Difficulty.Nps.HasValue)
+        return selectedDifficulty.Difficulty switch
         {
-            return $"{difficultyLabel}  •  {selectedDifficulty.Difficulty.Nps:0.00} NPS" +
-                   $"  •  {selectedDifficulty.Difficulty.Njs:0.#} NJS";
-        }
-
-        var evaluatedStars = selectedDifficulty.Difficulty.EvaluationStars ?? selectedDifficulty.Difficulty.Stars;
-        var stars = evaluatedStars.HasValue
-            ? evaluatedStars.Value.ToString("0.00")
-            : "?";
-        var speed = selectedDifficulty.Difficulty.EvaluationSpeed;
-        return $"{difficultyLabel}  •  {stars} ★{(speed.Length > 0 ? " (" + speed + ")" : string.Empty)}";
+            BeatSaverDifficulty bs => $"{difficultyLabel} • {bs.Nps:0.00} NPS • {bs.Njs:0.#} NJS",
+            BeatLeaderRatedDifficulty bl => $"{difficultyLabel} • {bl.Stars:0.00}★ {bl.EvaluationSpeed}",
+            ScoreSaberRatedDifficulty ss => $"{difficultyLabel} • {ss.Stars:0.00}★",
+            _ => difficultyLabel
+        };
     }
 
     private void SelectCoverUrls(string? fullCoverUrl, string? coverUrl)

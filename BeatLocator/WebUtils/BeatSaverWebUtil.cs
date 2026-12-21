@@ -27,6 +27,7 @@ internal static class BeatSaverWebUtil
         internal readonly Dictionary<int, JObject> Pages = new Dictionary<int, JObject>();
         internal int PageCount;
     }
+    private static readonly string[] UnsupportedMods = { "me", "ne", "vivify", "chroma", "cinema" };
     private static readonly HashSet<string> PlayableModes = new HashSet<string>(StringComparer.Ordinal)
     {
         "Standard", "OneSaber", "NoArrows", "90Degree", "360Degree", "Lawless", "Legacy"
@@ -157,69 +158,115 @@ internal static class BeatSaverWebUtil
         }
     }
 
-    // Evaluate the exact published hash and exact difficulty, rather than
-    // accepting every difficulty of a map that passed the search index filter.
     internal static EvaluatedDifficulty? EvaluateMap(JObject document, BeatSaverSearchRequest request)
     {
-        if ((bool?)document["automapper"] == true || document["deletedAt"]?.Type == JTokenType.String)
-            return null;
-        var rating = (float?)document["stats"]?["score"] ?? 0f;
-        var votes = ((int?)document["stats"]?["upvotes"] ?? 0) + ((int?)document["stats"]?["downvotes"] ?? 0);
-        if (!Finite(rating) || rating < request.MinimumRating || votes < request.MinimumVotes) return null;
-        if (request.CuratedOnly && string.IsNullOrWhiteSpace((string?)document["curatedAt"])) return null;
-        if (request.StyleTag != null &&
-            !(document["tags"]?.Values<string>().Contains(request.StyleTag) ?? false)) return null;
-        var duration = (int?)document["metadata"]?["duration"];
-        if (!request.Duration.Matches(duration)) return null;
-        var version = document["versions"]?.OfType<JObject>()
-            .Where(value => (string?)value["state"] == "Published")
-            .OrderByDescending(value => (DateTimeOffset?)value["createdAt"] ?? DateTimeOffset.MinValue)
-            .FirstOrDefault();
-        var hash = (string?)version?["hash"];
-        var url = (string?)version?["downloadURL"];
-        if (string.IsNullOrWhiteSpace(hash) || string.IsNullOrWhiteSpace(url)) return null;
-        var map = new RecommendationMap
-        {
-            Id = (string?)document["id"], Hash = hash,
-            Name = (string?)document["metadata"]?["songName"] ?? (string?)document["name"],
-            SubName = (string?)document["metadata"]?["songSubName"],
-            Author = (string?)document["metadata"]?["songAuthorName"],
-            Mapper = (string?)document["metadata"]?["levelAuthorName"] ?? (string?)document["uploader"]?["name"],
-            Duration = duration, DownloadUrl = url,
-            CoverImage = (string?)version?["coverURL"], FullCoverImage = (string?)version?["coverURL"],
-            Difficulties = new List<RecommendationDifficulty>()
-        };
+        if (!MatchesMap(document, request, out var rating, out var duration)) return null;
+
+        var version = LatestPublishedVersion(document);
+        if (version?["diffs"] is not JArray diffs) return null;
+
+        var map = CreateMap(document, version, duration);
+        if (map?.Difficulties == null) return null;
+
+        // Style detection needs the full spread, including charts outside the requested ranges.
+        var charts = diffs.OfType<JObject>().ToList();
         EvaluatedDifficulty? best = null;
-        var versionDifficulties = version?["diffs"]?.OfType<JObject>().ToList() ?? new List<JObject>();
-        foreach (var diff in versionDifficulties)
+        foreach (var chart in charts)
         {
-            var nps = (float?)diff["nps"];
-            var njs = (float?)diff["njs"];
-            var mode = (string?)diff["characteristic"];
-            var difficulty = (string?)diff["difficulty"];
-            if (!nps.HasValue || !njs.HasValue || nps <= 0 || njs <= 0 ||
-                !Matches(nps.Value, request.NpsRange) || !Matches(njs.Value, request.NjsRange) ||
-                mode == null || !PlayableModes.Contains(mode) || request.StandardOnly && mode != "Standard" ||
-                difficulty == null || !new[] { "Easy", "Normal", "Hard", "Expert", "ExpertPlus" }.Contains(difficulty)) continue;
-            // The experimental pool consists of maps playable without extra
-            // mapping/lighting/video plugins. No prerequisite dialogs mid-flow.
-            if (new[] { "me", "ne", "vivify", "chroma", "cinema" }.Any(flag => (bool?)diff[flag] == true)) continue;
-            var styleEvidence = request.StyleTag == null ? "unrestricted" :
-                BeatSaverDifficultyStyle.Match(diff, versionDifficulties, request.StyleTag);
-            if (styleEvidence == null) continue;
-            var recommendation = new RecommendationDifficulty
-            {
-                DifficultyName = difficulty, ModeName = mode, Nps = nps, Njs = njs,
-                StyleEvidence = styleEvidence
-            };
-            map.Difficulties.Add(recommendation);
-            var score = 0.55f * Proximity(nps.Value, request.NpsRange) +
-                        0.15f * Proximity(njs.Value, request.NjsRange) +
-                        0.30f * Math.Max(0f, Math.Min(1f, rating));
-            if (best == null || score > best.Score) best = new EvaluatedDifficulty(map, recommendation, score);
+            var difficulty = MatchDifficulty(chart, charts, request);
+            if (difficulty == null) continue;
+
+            map.Difficulties.Add(difficulty);
+            var score = ScoreDifficulty(difficulty, request, rating);
+            if (best == null || score > best.Score)
+                best = new EvaluatedDifficulty(map, difficulty, score);
         }
+
         return best;
     }
+
+    private static bool MatchesMap(JObject document, BeatSaverSearchRequest request, out float rating, out int? duration)
+    {
+        rating = 0f;
+        duration = null;
+        if ((bool?)document["automapper"] == true || document["deletedAt"]?.Type == JTokenType.String)
+            return false;
+
+        var stats = document["stats"] as JObject;
+        rating = (float?)stats?["score"] ?? 0f;
+        if (!Finite(rating) || rating < request.MinimumRating) return false;
+
+        var votes = ((int?)stats?["upvotes"] ?? 0) + ((int?)stats?["downvotes"] ?? 0);
+        if (votes < request.MinimumVotes) return false;
+        if (request.CuratedOnly && string.IsNullOrWhiteSpace((string?)document["curatedAt"])) return false;
+        if (request.StyleTag != null && document["tags"]?.Values<string>().Contains(request.StyleTag) != true)
+            return false;
+
+        duration = (int?)(document["metadata"] as JObject)?["duration"];
+        return request.Duration.Matches(duration);
+    }
+
+    private static JObject? LatestPublishedVersion(JObject document) =>
+        document["versions"]?.OfType<JObject>()
+            .Where(version => (string?)version["state"] == "Published")
+            .OrderByDescending(version => (DateTimeOffset?)version["createdAt"] ?? DateTimeOffset.MinValue)
+            .FirstOrDefault();
+
+    private static RecommendationMap? CreateMap(JObject document, JObject version, int? duration)
+    {
+        var hash = (string?)version["hash"];
+        var url = (string?)version["downloadURL"];
+        if (string.IsNullOrWhiteSpace(hash) || string.IsNullOrWhiteSpace(url)) return null;
+
+        var metadata = document["metadata"] as JObject;
+        var cover = (string?)version["coverURL"];
+        return new RecommendationMap
+        {
+            Id = (string?)document["id"],
+            Hash = hash,
+            Name = (string?)metadata?["songName"] ?? (string?)document["name"],
+            SubName = (string?)metadata?["songSubName"],
+            Author = (string?)metadata?["songAuthorName"],
+            Mapper = (string?)metadata?["levelAuthorName"] ?? (string?)document["uploader"]?["name"],
+            Duration = duration,
+            DownloadUrl = url,
+            CoverImage = cover,
+            FullCoverImage = cover,
+            Difficulties = new List<RecommendationDifficulty>()
+        };
+    }
+
+    private static BeatSaverDifficulty? MatchDifficulty(
+        JObject chart, IReadOnlyList<JObject> charts, BeatSaverSearchRequest request)
+    {
+        var mode = (string?)chart["characteristic"];
+        if (mode == null || !PlayableModes.Contains(mode)) return null;
+        if (request.StandardOnly && mode != "Standard") return null;
+
+        var name = (string?)chart["difficulty"];
+        if (name is not ("Easy" or "Normal" or "Hard" or "Expert" or "ExpertPlus")) return null;
+
+        if ((float?)chart["nps"] is not float nps || nps <= 0 || !Matches(nps, request.NpsRange)) return null;
+        if ((float?)chart["njs"] is not float njs || njs <= 0 || !Matches(njs, request.NjsRange)) return null;
+
+        if (UnsupportedMods.Any(flag => (bool?)chart[flag] == true)) return null;
+
+        var evidence = request.StyleTag == null
+            ? "unrestricted"
+            : BeatSaverDifficultyStyle.Match(chart, charts, request.StyleTag);
+        if (evidence == null) return null;
+
+        return new BeatSaverDifficulty(nps, njs, evidence)
+        {
+            DifficultyName = name,
+            ModeName = mode
+        };
+    }
+
+    private static float ScoreDifficulty(BeatSaverDifficulty difficulty, BeatSaverSearchRequest request, float rating) =>
+        0.55f * Proximity(difficulty.Nps, request.NpsRange) +
+        0.15f * Proximity(difficulty.Njs, request.NjsRange) +
+        0.30f * Math.Max(0f, Math.Min(1f, rating));
 
     private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     private static bool Matches(float value, (float? Minimum, float? Maximum) range) =>

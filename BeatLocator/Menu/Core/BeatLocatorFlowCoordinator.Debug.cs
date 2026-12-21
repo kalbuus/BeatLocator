@@ -60,10 +60,10 @@ internal sealed partial class BeatLocatorFlowCoordinator
                 roulette.SetResult(new EvaluatedDifficulty(new RecommendationMap
                 {
                     Name = "Debug song", SubName = "UI preview", Author = "Sample artist", Mapper = "Sample mapper"
-                }, new RecommendationDifficulty
+                }, new BeatLeaderRatedDifficulty
                 {
-                    DifficultyName = "ExpertPlus", ModeName = "Standard", Stars = 8.21f,
-                    PassRating = 6f, TechRating = 6f, AccRating = 7f
+                    DifficultyName = "ExpertPlus", ModeName = "Standard", RawStars = 8.21f,
+                    RawPassRating = 6f, RawTechRating = 6f, RawAccRating = 7f
                 }, 1f), false);
                 view = roulette;
                 break;
